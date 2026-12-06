@@ -61,6 +61,7 @@ const Voice = (() => {
       try {
         const b = await load(id); if (my !== seq) return;
         const c = ctx(); if (c.state !== 'running') await c.resume();
+        if (my !== seq) return; // 소리가 켜지길 기다리는 사이에 다른 말로 바뀌었으면 틀지 않는다
         await new Promise(res => { const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.onended = res; src = s; s.start(); });
         if (my === seq) lastEnd = Date.now();
       } catch (e) { if (text && my === seq) { speak(text); break; } } // 대신 읽을 글이 없으면 다음 파일로
