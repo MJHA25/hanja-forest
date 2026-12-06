@@ -237,7 +237,7 @@ const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ 획순 
     <div class="top">
       <span class="chip"><img src="${spr(p, 'wave')}" alt="">${esc(KIDS[KID].name)}이 숲</span>
       <span class="chip">${dateLabel(t)}</span>
-      <span class="chip green">${k.done >= 20 ? '숲길 완주!' : `오늘은 ${next}회차`}</span>
+      <span class="chip green">${(L.s || []).length ? `오늘 ${L.s.map(i => i + 1).join('·')}회차 완료` : k.done >= 20 ? '숲길 완주!' : `오늘은 ${next}회차`}</span>
       ${right}
       <span class="spacer"></span>
       ${k.seeds ? `<span class="chip">꽃씨 ${k.seeds}</span>` : ''}
