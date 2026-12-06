@@ -224,7 +224,12 @@ function dash() {
     return `<div class="stone ${s.boss ? 'boss' : ''}" style="left:${x}%;top:${yy}%;background:${i < k.done ? '#fffaf0' : z.c}">${inner}</div>` + (i % 5 === 0 ? `<div class="flag" style="left:${x}%;top:${yy - 9}%">${z.n}</div>` : ''); }).join('');
   const wp = k.done < 20 ? pos[k.done] : [95, 42];
   const walker = `<div class="walker" style="left:${wp[0]}%;top:${wp[1] - 3}%"><img class="hop ${p === 'bunny' ? 'flip' : ''}" src="${spr(p, k.done < 20 ? 'wave' : 'jump')}" alt=""></div>`;
-  const goal = '꽃밭 도착';
+const goal = '꽃밭 도착';
+// 획순 다시 보기: 오늘 배운 회차, 없으면 가장 최근에 배운 회차 (보스 회차는 건너뜀)
+const today = (L.s || []).filter(i => !SESSIONS[i].boss);
+let rv = today.length ? today[today.length - 1] : -1;
+if (rv < 0) for (let i = k.done - 1; i >= 0; i--) if (!SESSIONS[i].boss) { rv = i; break; }
+const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ ${today.length ? '오늘' : '지난번'} 배운 한자 획순 다시 보기</span><span class="hzs">${[...SESSIONS[rv].chars].map(c => `<b>${c}</b>`).join('')}</span></button>`;
 
   render(`
     <div class="top">
@@ -246,12 +251,13 @@ function dash() {
       <section class="card quest">
         <h2>오늘의 퀘스트 — 셋 다 하면 ${nm(p)}가 한 칸 앞으로!</h2>
         <div class="qs">${Q.map((q, i) => `<button class="qc ${q.state}" data-i="${i}" ${q.state === 'todo' ? '' : 'aria-disabled="true"'}><div class="im"><img class="${q.state === 'done' ? 'hop' : ''} ${q.a === 'bunny' ? 'flip' : ''}" src="${spr(q.a, q.state === 'done' ? 'jump' : q.state === 'todo' ? 'wave' : 'think')}" alt=""></div><b>${nm(q.a)}의 퀘스트</b><small>${q.title}<br>${q.sub}</small><span class="st">${q.label}</span></button>`).join('')}</div>
-        <div class="qbar">오늘 퀘스트 ${nd}/3<i><b style="width:${nd / 3 * 100}%"></b></i></div>
+        <div class="qbar">오늘 퀘스트 ${nd}/3<i><b style="width:${nd / 3 * 100}%"></b></i></div>${rvRow}
       </section>
     </div>
     <div class="trail">${stones}${walker}<div class="goal">${goal}</div></div>`, 'dash');
   on('#home', home);
   if (!greeted.has(KID + t)) { greeted.add(KID + t); voice(`l_dash_${p}`); }
+  on('#rv', () => review(rv));
   on('#pm', () => { calMonth.m--; if (calMonth.m < 0) { calMonth.m = 11; calMonth.y--; } dash(); });
   on('#nm', () => { calMonth.m++; if (calMonth.m > 11) { calMonth.m = 0; calMonth.y++; } dash(); });
   on('.qc', e => { const q = Q[+e.currentTarget.dataset.i];
@@ -298,7 +304,7 @@ function lesson(n) {
       on('#trace', () => Writer.trace());
     } else if (st.t === 'words') {
       const sents = chars.map(c => CH[c]);
-      render(`${top}<div class="stage" style="flex-direction:column;justify-content:flex-start;overflow:auto">${talk('dog', 'prop', '오늘 한자로 만든 <b>단어 열매</b>야! 눌러서 소리를 들어 봐.')}
+      render(`${top}<div class="stage" style="flex-direction:column;justify-content:flex-start;overflow:auto">${talk('dog', 'prop', '오늘 한자로 만든 <b>단어 카드</b>야! 눌러서 소리를 들어 봐.')}
         <div class="words">${S.words.map(w => `<div class="card"><span class="w">${w[0]}</span><span><span class="r">${w[1]}</span><br><span class="m">${esc(w[2])}</span></span><button class="sound" data-id="${wId(w[0])}" data-s="${esc(w[1])}" aria-label="소리">♪</button></div>`).join('')}
         ${sents.map(x => `<div class="card sent">${x.q.replace(x.c, `<u class="hz">${x.c}</u>`)} <small style="color:var(--soft)">→ ${x.r}</small></div>`).join('')}</div></div>${nav}`, 'lesson soft');
       voice('l_words');
@@ -309,6 +315,25 @@ function lesson(n) {
     on('#next', () => { Writer.stop(); if (i < steps.length - 1) { i++; show(); } else finishLesson(n); });
   };
   show();
+}
+// 대시보드에서 들어오는 획순 다시 보기: 글자를 골라 순서를 보고, 원하면 따라 쓰기
+function review(n) {
+  const chars = [...SESSIONS[n].chars];
+  const show = j => {
+    const x = CH[chars[j]];
+    render(`<div class="top"><button class="back" id="x" aria-label="숲으로">‹</button><span class="chip green">${n + 1}회차 한자 획순 다시 보기</span></div>
+      <div class="stage">${talk('bunny', 'prop', `<b>${x.c}</b> (${x.h} ${x.e})<br>획 순서를 다시 보여 줄게!`, true)}
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px"><div class="writebox" id="wb"></div><div class="row"><button class="btn ghost" id="again">순서 다시 보기</button><button class="btn pink" id="trace" hidden>✏️ 따라 쓰기</button></div></div></div>
+      <div class="row picks">${chars.map((c, i) => `<button class="btn ${i === j ? '' : 'ghost'} pk" data-j="${i}"><span class="hz">${c}</span></button>`).join('')}</div>`, 'lesson soft');
+    const tr = $app.querySelector('#trace');
+    Writer.mount($app.querySelector('#wb'), x.c, msg => { const b = $app.querySelector('.bubble'); if (b) b.innerHTML = msg; }, v => { tr.hidden = !v; });
+    voice(hId(x.c), `${x.h} ${x.e}`);
+    on('#again', () => Writer.replay());
+    on('#trace', () => Writer.trace());
+    on('.pk', e => { Writer.stop(); show(+e.currentTarget.dataset.j); });
+    on('#x', () => { Writer.stop(); Voice.stop(); dash(); });
+  };
+  show(0);
 }
 function finishLesson(n) {
   const k = kid(), t = Store.today(), L = Store.day(KID, t), S = SESSIONS[n];
