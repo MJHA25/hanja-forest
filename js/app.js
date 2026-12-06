@@ -141,7 +141,7 @@ function invite(step, temp = {}) {
     const done = n => { n = (n || '').trim(); if (!n) { toast('이름을 골라 주세요'); return; } temp[a] = n.slice(0, 6); invite(step + 1, temp); };
     // 이름을 고르면 "좋은 이름이야!"를 끝까지 듣고 1초 쉰 뒤 다음 친구로 (그사이 다른 버튼은 잠근다)
     const pick = n => { $app.querySelectorAll('.nm,#ok,#own').forEach(b => b.disabled = true); $app.querySelector('.bubble').innerHTML = `<b>${esc(n)}</b>! 정말 좋은 이름이야!`; $app.querySelector('.talk img').src = spr(a, 'jump'); chime(true);
-      Promise.all([voice('l_name_ok', null, 'now'), Voice.wait(1500)]).then(() => done(n)); };
+      Promise.all([voice(`l_name_ok_${a}`, null, 'now'), Voice.wait(1500)]).then(() => done(n)); };
     on('.nm', e => pick(e.currentTarget.dataset.n));
     on('#ok', () => { const n = $app.querySelector('#own').value.trim(); if (n) pick(n.slice(0, 6)); else done(n); });
   } else if (step === 5) {
@@ -159,7 +159,7 @@ function invite(step, temp = {}) {
     const p = kid().partner;
     render(`${talk(p, 'jump', `야호! 이제 우리는 짝꿍이야, ${name}아!<br>첫 번째 징검다리로 가 볼까?`, p === 'bunny')}
       <div class="row"><button class="btn pink" id="go">1회차 시작!</button><button class="btn ghost" id="dash">숲 구경하기</button></div>`, 'invite soft');
-    voice('l_partner_ok');
+    voice(`l_partner_ok_${p}`);
     on('#go', () => lesson(0)); on('#dash', dash);
   }
 }
@@ -200,7 +200,7 @@ function dash() {
   const right = `<span class="chip">${flower('x').replace('class="x"', 'style="width:24px;height:24px"')} 꽃 ${flowers(k)}/64</span>`;
   const Q = quests(k, t), nd = Q.filter(x => x.state === 'done').length;
   // 퀘스트 3개 완료 보상
-  if (nd === 3 && !L.seeds) { Store.day(KID, t).seeds = true; k.seeds = (k.seeds || 0) + 3; Store.save(); setTimeout(() => { toast('오늘 퀘스트 완료! 꽃씨 3개를 받았어요'); chime(true); voice('l_quest_all'); }, 400); }
+  if (nd === 3 && !L.seeds) { Store.day(KID, t).seeds = true; k.seeds = (k.seeds || 0) + 3; Store.save(); setTimeout(() => { toast('오늘 퀘스트 완료! 꽃씨 3개를 받았어요'); chime(true); voice(`l_quest_all_${p}`); }, 400); }
   // 달력
   const { y, m } = calMonth, first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
   let cells = WD.map(w => `<div class="w">${w}</div>`).join('') + '<div class="d e"></div>'.repeat(first);
@@ -251,11 +251,11 @@ function dash() {
     </div>
     <div class="trail">${stones}${walker}<div class="goal">${goal}</div></div>`, 'dash');
   on('#home', home);
-  if (!greeted.has(KID + t)) { greeted.add(KID + t); voice('l_dash'); }
+  if (!greeted.has(KID + t)) { greeted.add(KID + t); voice(`l_dash_${p}`); }
   on('#pm', () => { calMonth.m--; if (calMonth.m < 0) { calMonth.m = 11; calMonth.y--; } dash(); });
   on('#nm', () => { calMonth.m++; if (calMonth.m > 11) { calMonth.m = 0; calMonth.y++; } dash(); });
   on('.qc', e => { const q = Q[+e.currentTarget.dataset.i];
-    if (q.state === 'lock') { toast(q.label); if (q.go !== 'lesson') voice('l_locked'); return; } if (q.state !== 'todo') { toast('벌써 통과했어요!'); return; }
+    if (q.state === 'lock') { toast(q.label); if (q.go !== 'lesson') voice(`l_locked_${p}`); return; } if (q.state !== 'todo') { toast('벌써 통과했어요!'); return; }
     if (q.go === 'daily') runQuiz('daily'); else if (q.go === 'lesson') lesson(k.done); else if (q.go === 'mini') runQuiz('mini'); });
 }
 
@@ -266,7 +266,7 @@ function lesson(n) {
     render(`<div class="top"><button class="back" id="x">‹</button><span class="chip green">${n + 1}회차 · 보스 퀘스트</span></div>
       <div class="stage">${talk(kid().partner, 'prop', `${ZONES[S.z].n}의 마지막 징검다리야!<br><b>16글자 20문제</b>, 16개 이상 맞히면 별 도장과 함께 다음 숲이 열려!`, kid().partner === 'bunny')}</div>
       <div class="row"><button class="btn pink" id="go">보스 퀘스트 시작!</button></div>`, 'lesson soft');
-    voice('l_boss');
+    voice(`l_boss_${kid().partner}`);
     on('#x', dash); on('#go', () => runQuiz('boss', n));
     return;
   }
@@ -320,7 +320,7 @@ function finishLesson(n) {
     <h1 style="font-size:44px">${n + 1}회차 숲길 완료! 발자국 쾅!</h1>
     <div class="card" style="padding:12px 20px;font-size:22px">${nm(p)}가 한 칸 앞으로 갔어요. 이제 ${nm('bunny')}와 미니테스트 해 볼까?</div>
     <div class="row"><button class="btn pink" id="mini">미니테스트 하기</button><button class="btn ghost" id="dash">숲으로 가기</button></div>`, 'result soft');
-  chime(true); voice('l_lesson_done', '숲길 완료!');
+  chime(true); voice(`l_lesson_done_${p}`, '숲길 완료!');
   on('#mini', () => runQuiz('mini')); on('#dash', dash);
 }
 
@@ -393,7 +393,7 @@ function runQuiz(mode, n) {
       <div class="card qbox"><div class="ask">${esc(q.ask)}</div>${body}<div class="opts">${q.choices.map(c => `<button class="opt ${q.han ? 'hz' : ''}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div><div id="hint"></div></div></div>`, 'quiz soft');
     on('#x', () => { if (confirmLeave()) dash(); });
     on('.opt', e => pickAns(e.currentTarget));
-    if (i === 0) voice('l_quiz_start');
+    if (i === 0) voice(`l_quiz_start_${helper}`);
   };
   const confirmLeave = () => { const b = $app.querySelector('#x'); if (b.dataset.sure) return true; b.dataset.sure = 1; toast('한 번 더 누르면 숲으로 돌아가요'); return false; };
   const pickAns = btn => {
@@ -401,15 +401,15 @@ function runQuiz(mode, n) {
     if (v === q.ans) {
       btn.classList.add('ok'); res[i] = tries === 0; Store.answer(KID, q.c, tries === 0, q.type);
       hp.src = spr(helper, 'jump'); say.textContent = tries === 0 ? '딩동댕! 맞았어!' : '맞았어! 잘 찾았어!'; chime(true);
-      voice(tries === 0 ? ['l_right1', 'l_right2', 'l_right3'][Math.floor(Math.random() * 3)] : 'l_right_retry', null, 'now');
+      voice((tries === 0 ? ['l_right1', 'l_right2', 'l_right3'][Math.floor(Math.random() * 3)] : 'l_right_retry') + '_' + helper, null, 'now');
       $app.querySelectorAll('.opt').forEach(b => b.style.pointerEvents = 'none');
       setTimeout(next, 1500);
     } else {
       tries++; btn.classList.add('ng'); chime(false);
-      if (tries === 1) { hp.src = spr(helper, 'think'); say.textContent = '음… 다시 골라 볼까?'; voice('l_wrong1', null, 'now'); $app.querySelector('#hint').innerHTML = `<div class="hintbox">힌트: ${esc(q.hint)}</div>`; }
+      if (tries === 1) { hp.src = spr(helper, 'think'); say.textContent = '음… 다시 골라 볼까?'; voice('l_wrong1_' + helper, null, 'now'); $app.querySelector('#hint').innerHTML = `<div class="hintbox">힌트: ${esc(q.hint)}</div>`; }
       else {
         res[i] = false; Store.answer(KID, q.c, false, q.type);
-        hp.src = spr(helper, 'comfort'); say.textContent = '괜찮아! 정답을 같이 보자.'; voice('l_wrong2', null, 'now');
+        hp.src = spr(helper, 'comfort'); say.textContent = '괜찮아! 정답을 같이 보자.'; voice('l_wrong2_' + helper, null, 'now');
         $app.querySelectorAll('.opt').forEach(b => { b.style.pointerEvents = 'none'; if (b.dataset.v === q.ans) b.classList.add('ok'); });
         $app.querySelector('#hint').innerHTML = `<div class="hintbox">정답은 <b>${esc(q.ans)}</b> · ${esc(q.hint)}</div><div class="row" style="margin-top:10px"><button class="btn" id="nx">다음 문제</button></div>`;
         on('#nx', next);
@@ -432,7 +432,7 @@ function runQuiz(mode, n) {
       <div class="card" style="padding:12px 20px;font-size:22px">${msg}${wrong.length ? `<br><small style="color:var(--soft)">다시 볼 한자: <span class="hz" style="font-size:26px">${[...new Set(wrong)].join(' ')}</span></small>` : ''}</div>
       <div class="row">${!ok && mode !== 'daily' ? '<button class="btn pink" id="re">다시 도전</button>' : ''}<button class="btn" id="dash">숲으로 가기</button></div>`, 'result soft');
     chime(ok || mode === 'daily');
-    voice(mode === 'daily' ? 'l_daily_done' : mode === 'mini' ? (ok ? 'l_mini_pass' : 'l_mini_fail') : ok ? (n < 19 ? 'l_boss_pass' : 'l_boss_final') : 'l_boss_fail');
+    voice(mode === 'daily' ? 'l_daily_done' : mode === 'mini' ? (ok ? 'l_mini_pass' : 'l_mini_fail') : (ok ? (n < 19 ? 'l_boss_pass' : 'l_boss_final') : 'l_boss_fail') + '_' + helper);
     on('#dash', dash); on('#re', () => runQuiz(mode, n));
   };
   show();
