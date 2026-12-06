@@ -1,5 +1,5 @@
 // 오프라인 저장: 앱 파일은 설치 때 모두 저장, 글꼴·획순 데이터는 처음 받을 때 저장
-const VERSION = 'hanja-forest-v14';
+const VERSION = 'hanja-forest-v15';
 const APP = ['./', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/data.js', 'js/store.js', 'js/sprites.js', 'js/quiz.js', 'js/app.js',
   'assets/bg.jpg', 'assets/map.jpg', 'assets/invite.jpg', 'assets/envelope.jpg', 'assets/cat.png', 'assets/dog.png', 'assets/bunny.png',

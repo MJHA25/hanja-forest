@@ -240,6 +240,7 @@ const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ 획순 
       <span class="chip green">${(L.s || []).length ? `오늘 ${L.s.map(i => i + 1).join('·')}회차 완료` : k.done >= 20 ? '숲길 완주!' : `오늘은 ${next}회차`}</span>
       ${right}
       <span class="spacer"></span>
+      ${Object.keys(k.chars).length ? `<button class="chip libbtn" id="lib">📖 배운 한자 ${Object.keys(k.chars).length}</button>` : ''}
       ${k.seeds ? `<span class="chip">꽃씨 ${k.seeds}</span>` : ''}
       <button class="back" id="home" aria-label="다른 친구로 바꾸기" title="바꾸기">⇄</button>
     </div>
@@ -260,6 +261,7 @@ const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ 획순 
   on('#home', home);
   if (!greeted.has(KID + t)) { greeted.add(KID + t); voice(`l_dash_${p}`); }
   on('#rv', () => review(rv));
+  on('#lib', library);
   on('#more', () => lesson(k.done));
   on('#pm', () => { calMonth.m--; if (calMonth.m < 0) { calMonth.m = 11; calMonth.y--; } dash(); });
   on('#nm', () => { calMonth.m++; if (calMonth.m > 11) { calMonth.m = 0; calMonth.y++; } dash(); });
@@ -337,6 +339,32 @@ function review(n) {
     on('#x', () => { Writer.stop(); Voice.stop(); dash(); });
   };
   show(0);
+}
+// 배운 한자 모음: 지금까지 배운 글자를 회차별로 모아 보고, 누르면 획순을 다시 본다
+function library() {
+  const k = kid(), have = new Set(Object.keys(k.chars));
+  const groups = SESSIONS.map((S, i) => [i, [...S.chars].filter(c => !S.boss && have.has(c))]).filter(([, cs]) => cs.length);
+  const all = groups.flatMap(([, cs]) => cs);
+  render(`<div class="top"><button class="back" id="x" aria-label="숲으로">‹</button><span class="chip green">배운 한자 ${all.length}글자</span><span class="spacer"></span></div>
+    <div class="lib">
+      <div class="card list">${groups.map(([i, cs]) => `<div class="grp"><small>${i + 1}회차</small><div class="cs">${cs.map(c => `<button class="lc" data-c="${c}"><span class="hz">${c}</span><small>${CH[c].h} ${CH[c].e}</small></button>`).join('')}</div></div>`).join('')}</div>
+      <div class="side">${talk('bunny', 'prop', '보고 싶은 한자를 눌러 봐!', true)}
+        <div class="writebox" id="wb"></div>
+        <div class="row"><button class="btn ghost" id="again">순서 다시 보기</button><button class="btn pink" id="trace" hidden>✏️ 따라 쓰기</button></div></div>
+    </div>`, 'lesson soft');
+  const tr = $app.querySelector('#trace'), wb = $app.querySelector('#wb');
+  const pick = c => {
+    const x = CH[c];
+    $app.querySelectorAll('.lc').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+    $app.querySelector('.bubble').innerHTML = `<b>${x.c}</b> (${x.h} ${x.e})<br>획 순서를 보여 줄게!`;
+    Writer.stop(); Writer.mount(wb, c, msg => { const b = $app.querySelector('.bubble'); if (b) b.innerHTML = msg; }, v => { tr.hidden = !v; });
+    voice(hId(c), `${x.h} ${x.e}`);
+  };
+  on('.lc', e => pick(e.currentTarget.dataset.c));
+  on('#again', () => Writer.replay());
+  on('#trace', () => Writer.trace());
+  on('#x', () => { Writer.stop(); Voice.stop(); dash(); });
+  if (all.length) pick(all[all.length - 1]);
 }
 function finishLesson(n) {
   const k = kid(), t = Store.today(), L = Store.day(KID, t), S = SESSIONS[n];
