@@ -224,3 +224,6 @@ h1,h2,h3{font-family:var(--fun);font-weight:400;margin:0;line-height:1.15}
 .review .hzs b{font-family:serif;font-size:26px;background:#fff;border-radius:10px;padding:0 6px;line-height:1.3}
 .picks .btn{min-width:72px}
 .picks .hz{font-size:30px}
+.extra{display:flex;gap:10px;align-items:stretch}.extra:empty{display:none}
+.extra .review{flex:1;min-width:0}
+.extra .more{min-height:0;padding:6px 18px;font-size:19px;white-space:nowrap}

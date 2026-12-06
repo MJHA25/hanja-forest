@@ -229,7 +229,9 @@ const goal = '꽃밭 도착';
 const today = (L.s || []).filter(i => !SESSIONS[i].boss);
 let rv = today.length ? today[today.length - 1] : -1;
 if (rv < 0) for (let i = k.done - 1; i >= 0; i--) if (!SESSIONS[i].boss) { rv = i; break; }
-const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ ${today.length ? '오늘' : '지난번'} 배운 한자 획순 다시 보기</span><span class="hzs">${[...SESSIONS[rv].chars].map(c => `<b>${c}</b>`).join('')}</span></button>`;
+// 오늘 퀘스트를 다 하면 다음 회차를 미리 할 수 있다 (횟수 제한 없음)
+const more = nd === 3 && k.done < 20 ? `<button class="btn pink more" id="more">🌱 ${k.done + 1}회차${SESSIONS[k.done].boss ? ' 보스' : ''} 미리 하기</button>` : '';
+const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ 획순 다시 보기</span><span class="hzs">${[...SESSIONS[rv].chars].map(c => `<b>${c}</b>`).join('')}</span></button>`;
 
   render(`
     <div class="top">
@@ -251,13 +253,14 @@ const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ ${today
       <section class="card quest">
         <h2>오늘의 퀘스트 — 셋 다 하면 ${nm(p)}가 한 칸 앞으로!</h2>
         <div class="qs">${Q.map((q, i) => `<button class="qc ${q.state}" data-i="${i}" ${q.state === 'todo' ? '' : 'aria-disabled="true"'}><div class="im"><img class="${q.state === 'done' ? 'hop' : ''} ${q.a === 'bunny' ? 'flip' : ''}" src="${spr(q.a, q.state === 'done' ? 'jump' : q.state === 'todo' ? 'wave' : 'think')}" alt=""></div><b>${nm(q.a)}의 퀘스트</b><small>${q.title}<br>${q.sub}</small><span class="st">${q.label}</span></button>`).join('')}</div>
-        <div class="qbar">오늘 퀘스트 ${nd}/3<i><b style="width:${nd / 3 * 100}%"></b></i></div>${rvRow}
+        <div class="qbar">오늘 퀘스트 ${nd}/3<i><b style="width:${nd / 3 * 100}%"></b></i></div><div class="extra">${rvRow}${more}</div>
       </section>
     </div>
     <div class="trail">${stones}${walker}<div class="goal">${goal}</div></div>`, 'dash');
   on('#home', home);
   if (!greeted.has(KID + t)) { greeted.add(KID + t); voice(`l_dash_${p}`); }
   on('#rv', () => review(rv));
+  on('#more', () => lesson(k.done));
   on('#pm', () => { calMonth.m--; if (calMonth.m < 0) { calMonth.m = 11; calMonth.y--; } dash(); });
   on('#nm', () => { calMonth.m++; if (calMonth.m > 11) { calMonth.m = 0; calMonth.y++; } dash(); });
   on('.qc', e => { const q = Q[+e.currentTarget.dataset.i];
