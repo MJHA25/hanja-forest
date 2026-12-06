@@ -227,3 +227,9 @@ h1,h2,h3{font-family:var(--fun);font-weight:400;margin:0;line-height:1.15}
 .extra{display:flex;gap:10px;align-items:stretch}.extra:empty{display:none}
 .extra .review{flex:1;min-width:0}
 .extra .more{min-height:0;padding:6px 18px;font-size:19px;white-space:nowrap}
+/* 획순 다시 보기 줄을 한 줄로 */
+.review{font-size:16px;padding:6px 12px;white-space:nowrap}
+.review>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.review .hzs{gap:4px;flex-shrink:0}
+.review .hzs b{font-size:21px;padding:0 4px}
+.extra .more{font-size:16px;padding:6px 12px}
