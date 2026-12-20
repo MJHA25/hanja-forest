@@ -3,7 +3,7 @@
 const Quiz = (() => {
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const pickN = (arr, n, not = []) => shuffle(arr.filter(x => !not.includes(x))).slice(0, n);
-  const TYPE_NAME = { hun: '뜻 고르기', pick: '한자 찾기', sound: '문장 속 소리', word: '한자어 읽기', wmean: '뜻풀이', opp: '반대 짝꿍' };
+  const TYPE_NAME = { hun: '뜻 고르기', pick: '한자 찾기', sound: '문장 속 소리', word: '한자어 읽기', wmean: '뜻풀이', opp: '반대 짝꿍', xread: '새 단어 읽기', xmean: '새 단어 뜻', xfind: '새 단어 찾기', xfill: '빈칸 한자', write: '한자 쓰기', count: '획수 세기' };
 
   function known(kid) { return Object.keys(Store.kid(kid).chars); }
   function pool(kid, extra = []) {
@@ -99,5 +99,48 @@ const Quiz = (() => {
     if (types.includes(prefer) || (prefer !== 'opp' && (prefer !== 'word' && prefer !== 'wmean' || W.length >= 4))) [0, 3, 5].forEach(j => types[j] = prefer);
     return shuffle(build(order, types, P, W));
   }
-  return { mini, boss, daily, shuffle, TYPE_NAME };
+// ---- 20회차 뒤: 단어 퀴즈 (새 생활 단어로 어휘 넓히기) ----
+function words(kid) {
+  const k = Store.kid(kid), seen = k.wseen || (k.wseen = {});
+  const bank = MORE_WORDS, all = [...MORE_WORDS, ...ALLWORDS];
+  // 덜 본 단어부터, 조금씩 섞어서
+  const pick = bank.slice().sort((a, b) => (seen[a.w] || 0) - (seen[b.w] || 0) + (Math.random() - .5) * 1.5).slice(0, 7);
+  const types = shuffle(['xread', 'xread', 'xmean', 'xmean', 'xfind', 'xfill', 'xfill']);
+  return pick.map((w, i) => {
+    seen[w.w] = (seen[w.w] || 0) + 1;
+    const same = v => v.w !== w.w;
+    const near = shuffle(all.filter(same)).sort((a, b) => Math.abs(a.w.length - w.w.length) - Math.abs(b.w.length - w.w.length));
+    const t = types[i];
+    if (t === 'xread') { const o = [...new Set(near.map(v => v.r).filter(r => r !== w.r))].slice(0, 3);
+      return { type: t, c: w.w[0], word: w, ask: '이 단어를 바르게 읽은 것은?', big: w.w, choices: shuffle([w.r, ...o]), ans: w.r, hint: `${[...w.w].map(c => `${c}(${CH[c].e})`).join(' ')} → ${w.m}` }; }
+    if (t === 'xmean') { const o = [...new Set(near.map(v => v.m).filter(m => m !== w.m))].slice(0, 3);
+      return { type: t, c: w.w[0], word: w, ask: '이 단어의 뜻은 무엇일까요?', big: w.w, choices: shuffle([w.m, ...o]), ans: w.m, small: true, hint: `${w.w}은(는) '${w.r}'이라고 읽어요. ${[...w.w].map(c => `${c}(${CH[c].h})`).join(' ')}` }; }
+    if (t === 'xfind') { const o = [...new Set(near.map(v => v.w))].slice(0, 3);
+      return { type: t, c: w.w[0], word: w, ask: `'${w.m}'을(를) 뜻하는 단어는?`, choices: shuffle([w.w, ...o]), ans: w.w, han: true, hint: `${w.w}(${w.r})` }; }
+    // xfill: 단어 속 한 글자를 비우고 알맞은 한자 고르기
+    const j = Math.floor(Math.random() * w.w.length), c = w.w[j];
+    const look = [...(LOOKALIKE[c] || '')].filter(y => CH[y] && y !== c);
+    const o = [...new Set([...pickN(look, 1), ...pickN(Object.keys(CH), 6, [c, ...w.w])])].slice(0, 3);
+    return { type: t, c, word: w, ask: `'${w.r}' (${w.m}) — 빈칸에 알맞은 한자는?`, big: [...w.w].map((y, n) => n === j ? '<span class="blank">?</span>' : y).join(''), bigHtml: true, choices: shuffle([c, ...o]), ans: c, han: true, hint: `${c}은(는) '${CH[c].h} ${CH[c].e}'이에요.` };
+  });
+}
+// ---- 20회차 뒤: 쓰기 퀴즈 (기억해서 쓰기 + 획수 세기) ----
+function writing(kid) {
+  const k = Store.kid(kid), t = Store.today(), cs = Object.keys(k.chars);
+  if (!cs.length) return [];
+  const score = c => { const x = k.chars[c]; return (x.miss ? -3 : 0) + x.st + Math.random() * 3; };
+  let order = cs.slice().sort((a, b) => score(a) - score(b)).slice(0, 7);
+  while (order.length < 7) order.push(cs[Math.floor(Math.random() * cs.length)]);
+  return order.map((c, i) => {
+    const x = CH[c];
+    if (i % 2) { // 획수
+      const n = STROKES[c], set = new Set([n]);
+      for (const d of shuffle([-2, -1, 1, 2, 3])) { if (set.size >= 4) break; if (n + d >= 1) set.add(n + d); }
+      return { type: 'count', c, ask: `${x.h} ${x.e} — 이 한자는 몇 획일까요?`, big: c, choices: [...set].sort((a, b) => a - b).map(v => `${v}획`), ans: `${n}획`, hint: `한 획씩 세어 봐요. ${c}은(는) ${n}획이에요.` };
+    }
+    return { type: 'write', c, ask: `'${x.h} ${x.e}'을(를) 기억해서 써 봐요!` };
+  });
+}
+return { mini, boss, daily, words, writing, shuffle, TYPE_NAME };
+
 })();
