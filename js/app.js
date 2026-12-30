@@ -453,6 +453,12 @@ async function make(el, c, opt = {}) {
 
 // ---------- 5. 퀴즈 ----------
 function runQuiz(mode, n) {
+  // 단어 자료(more.js)가 빠진 채 열렸으면 먼저 불러온다
+  if ((mode === 'words' || mode === 'write') && typeof MORE_WORDS === 'undefined') {
+    const s = document.createElement('script'); s.src = 'js/more.js';
+    s.onload = () => runQuiz(mode, n); s.onerror = () => toast('인터넷에 연결한 뒤 앱을 다시 열어 주세요');
+    document.head.appendChild(s); return;
+  }
   const k = kid(), t = Store.today();
   let Qs, helper, title, pass;
   if (mode === 'daily') { Qs = Quiz.daily(KID); helper = 'dog'; title = '매일 퀴즈'; pass = 0; }

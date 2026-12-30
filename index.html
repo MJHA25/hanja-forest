@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&family=Noto+Serif+KR:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&family=Noto+Serif+KR:wght@700&display=swap" rel="stylesheet" crossorigin="anonymous">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,7 +27,17 @@
 <script src="js/app.js"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e)));
+  // 새 버전이 준비되면, 첫 화면에 있을 때만 바로 새로 연다 (공부 중에는 끊지 않는다)
+  const hadSW = !!navigator.serviceWorker.controller; let fresh = false;
+  const reopen = () => { if (fresh && document.querySelector('.kidcard')) { fresh = false; location.reload(); } };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { navigator.serviceWorker.controller?.postMessage('fill'); if (hadSW) { fresh = true; reopen(); } });
+  new MutationObserver(reopen).observe(document.getElementById('app'), { childList: true });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(e => console.warn('sw', e));
+    navigator.serviceWorker.controller?.postMessage('fill');
+  });
+  // 앱을 닫지 않고 다시 볼 때도 새 버전을 확인한다
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); navigator.serviceWorker.controller?.postMessage('fill'); } });
 }
 </script>
 </body>
