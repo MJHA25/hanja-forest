@@ -3,7 +3,7 @@
 const Quiz = (() => {
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const pickN = (arr, n, not = []) => shuffle(arr.filter(x => !not.includes(x))).slice(0, n);
-  const TYPE_NAME = { hun: '뜻 고르기', pick: '한자 찾기', sound: '문장 속 소리', word: '한자어 읽기', wmean: '뜻풀이', opp: '반대 짝꿍', xread: '새 단어 읽기', xmean: '새 단어 뜻', xfind: '새 단어 찾기', xfill: '빈칸 한자', write: '한자 쓰기', count: '획수 세기' };
+  const TYPE_NAME = { hun: '뜻 고르기', pick: '한자 찾기', sound: '문장 속 소리', word: '한자어 읽기', wmean: '뜻풀이', opp: '반대 짝꿍', tread: '조심할 읽기', tspell: '받침 조심', xread: '새 단어 읽기', xmean: '새 단어 뜻', xfind: '새 단어 찾기', xfill: '빈칸 한자', write: '한자 쓰기', count: '획수 세기' };
 
   function known(kid) { return Object.keys(Store.kid(kid).chars); }
   function pool(kid, extra = []) {
@@ -13,13 +13,15 @@ const Quiz = (() => {
   }
   function wordsFor(kid, extra = []) {
     const k = new Set([...known(kid), ...extra]);
-    return ALLWORDS.filter(w => w.w.length <= 4 && [...w.w].every(c => k.has(c)));
+    return ALLWORDS.filter((w, i) => ALLWORDS.findIndex(v => v.w === w.w) === i && w.w.length <= 4 && [...w.w].every(c => k.has(c)));
   }
 
   function make(type, c, P, W) {
     const x = CH[c];
     if (type === 'hun') {
-      const others = pickN(P.map(y => CH[y].h).filter(h => h !== x.h), 3);
+      // '해/날'과 '해', '날'처럼 뜻이 겹치는 보기는 같이 내지 않는다
+      const mine = x.h.split('/'), others = [];
+      for (const h of shuffle([...P, ...Object.keys(CH)].map(y => CH[y].h))) { if (others.length === 3) break; if (![...mine, ...others.flatMap(o => o.split('/'))].some(m => h.split('/').includes(m))) others.push(h); }
       return { type, c, ask: '이 한자의 뜻은 무엇일까요?', big: c, choices: shuffle([x.h, ...others]), ans: x.h, hint: x.s };
     }
     if (type === 'pick') {
@@ -72,17 +74,29 @@ const Quiz = (() => {
       return make(t, c, P, W);
     });
   }
+  // ---- 시험 조심 문제 (잘 틀리는 읽기·받침). 틀렸던 것, 덜 풀어 본 것부터 ----
+  function trapQ(t) {
+    const q = { c: t.c, trap: t.id, choices: shuffle([t.a, ...t.bad]), ans: t.a, hint: t.why, hint1: t.kind === 'read' ? '한자가 앞에 있는지 뒤에 있는지, 소리가 바뀌는지 생각해 봐요.' : '글자를 하나씩 천천히 비교해 봐요.', word: { w: t.w, r: t.a, m: t.m, id: trapVoice(t) } };
+    return t.kind === 'read' ? { ...q, type: 'tread', ask: '읽는 소리에 조심! 바르게 읽은 것은?', big: t.w } : { ...q, type: 'tspell', plain: true, ask: '받침에 조심! 뜻과 음을 바르게 쓴 것은?', big: t.w };
+  }
+  function traps(kid, n, chars) {
+    const k = Store.kid(kid), log = k.trap || {}, have = new Set([...Object.keys(k.chars), ...(chars || [])]);
+    return shuffle(TRAPS.filter(t => t.need.every(c => have.has(c)) && (!chars || chars.includes(t.c))))
+      .sort((a, b) => (log[a.id] || 0) - (log[b.id] || 0)).slice(0, n).map(trapQ);
+  }
+  // 뒤쪽 문제를 시험 조심 문제로 바꾼다 (전체 문제 수는 그대로)
+  function withTraps(qs, ts) { return ts.length ? shuffle([...qs.slice(0, qs.length - ts.length), ...ts]) : qs; }
   // 회차 끝 미니테스트: 오늘 한자 4자 + 1문제
   function mini(kid, chars) {
     const P = pool(kid, chars), W = wordsFor(kid, chars); pool.k = new Set([...Object.keys(Store.kid(kid).chars), ...chars]);
     const order = shuffle(chars); order.push(chars[Math.floor(Math.random() * chars.length)]);
-    return build(order, seq(order.length, W, chars), P, W);
+    return withTraps(build(order, seq(order.length, W, chars), P, W), traps(kid, 1, chars));
   }
   // 보스 퀘스트: 숲 16자 + 4문제
   function boss(kid, chars) {
     const P = pool(kid, chars), W = wordsFor(kid, chars); pool.k = new Set([...Object.keys(Store.kid(kid).chars), ...chars]);
     const order = shuffle(chars).concat(pickN(chars, 4));
-    return build(order, seq(order.length, W, chars), P, W);
+    return withTraps(build(order, seq(order.length, W, chars), P, W), traps(kid, 4, chars));
   }
   // 매일 퀴즈 7문제: 복습 날짜가 된 것, 틀린 것 먼저
   const DAY_TYPE = ['wmean', 'hun', 'sound', 'pick', 'word', 'opp', 'sound'];
@@ -97,7 +111,7 @@ const Quiz = (() => {
     const types = seq(7, W, order);
     // 오늘의 주제 유형을 2~3문제 넣는다
     if (types.includes(prefer) || (prefer !== 'opp' && (prefer !== 'word' && prefer !== 'wmean' || W.length >= 4))) [0, 3, 5].forEach(j => types[j] = prefer);
-    return shuffle(build(order, types, P, W));
+    return withTraps(shuffle(build(order, types, P, W)), traps(kid, 2));
   }
 // ---- 20회차 뒤: 단어 퀴즈 (새 생활 단어로 어휘 넓히기) ----
 function words(kid) {
@@ -141,6 +155,6 @@ function writing(kid) {
     return { type: 'write', c, ask: `'${x.h} ${x.e}'을(를) 기억해서 써 봐요!` };
   });
 }
-return { mini, boss, daily, words, writing, shuffle, TYPE_NAME };
+return { mini, boss, daily, traps, words, writing, shuffle, TYPE_NAME };
 
 })();

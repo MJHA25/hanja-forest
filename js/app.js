@@ -301,7 +301,7 @@ function lesson(n) {
       Voice.play([['l_intro'], ['t' + pad2(n + 1), S.tip]]);
     } else if (st.t === 'meet') {
       const x = CH[st.c];
-      render(`${top}<div class="stage">${talk('cat', 'prop', esc(x.s))}<div class="card hcard pop"><div class="big">${x.c}</div><div class="he">${x.h} ${x.e}</div><button class="sound" id="say" aria-label="소리 듣기">♪</button></div></div>${nav}`, 'lesson soft');
+      render(`${top}<div class="stage">${talk('cat', 'prop', esc(x.s))}<div class="card hcard pop"><div class="big">${x.c}</div><div class="he">${x.h} ${x.e}</div>${careFor(x.c)}<button class="sound" id="say" aria-label="소리 듣기">♪</button></div></div>${nav}`, 'lesson soft');
       Voice.play([[hId(x.c), `${x.h} ${x.e}`], [sId(x.c)]]);
       on('#say', () => voice(hId(x.c), `${x.h} ${x.e}`));
     } else if (st.t === 'write') {
@@ -317,6 +317,7 @@ function lesson(n) {
       const sents = chars.map(c => CH[c]);
       render(`${top}<div class="stage" style="flex-direction:column;justify-content:flex-start;overflow:auto">${talk('dog', 'prop', '오늘 한자로 만든 <b>단어 카드</b>야! 눌러서 소리를 들어 봐.')}
         <div class="words">${S.words.map(w => `<div class="card"><span class="w">${w[0]}</span><span><span class="r">${w[1]}</span><br><span class="m">${esc(w[2])}</span></span><button class="sound" data-id="${wId(w[0])}" data-s="${esc(w[1])}" aria-label="소리">♪</button></div>`).join('')}
+        ${TRAPS.filter(t => t.kind === 'read' && chars.includes(t.c)).map(trapCard).join('')}
         ${sents.map(x => `<div class="card sent">${x.q.replace(x.c, `<u class="hz">${x.c}</u>`)} <small style="color:var(--soft)">→ ${x.r}</small></div>`).join('')}</div></div>${nav}`, 'lesson soft');
       voice('l_words');
       on('.sound', e => voice(e.currentTarget.dataset.id, e.currentTarget.dataset.s));
@@ -326,6 +327,17 @@ function lesson(n) {
     on('#next', () => { Writer.stop(); if (i < steps.length - 1) { i++; show(); } else finishLesson(n); });
   };
   show();
+}
+// 시험 조심: 잘 틀리는 읽기와 받침 (유치원 안내문)
+const careFor = c => { const t = TRAPS.find(v => v.kind === 'spell' && v.c === c); return t ? `<div class="care">받침 조심! <b>${trapMark(t)}</b></div>` : ''; };
+const trapCard = t => `<div class="card trapc"><span class="w">${t.w}</span><span><span class="r">${t.kind === 'spell' ? `${trapMark(t)} ${CH[t.c].e}` : t.a}</span><br><span class="m">${esc(t.why)}</span></span><button class="sound" data-id="${trapVoice(t)}" data-s="${esc(t.a)}" aria-label="소리">♪</button></div>`;
+function trapPage() {
+  const have = kid().chars, ts = TRAPS.filter(t => t.need.every(c => have[c]));
+  const part = (name, kind) => { const v = ts.filter(t => t.kind === kind); return v.length ? `<h2>${name}</h2><div class="words">${v.map(trapCard).join('')}</div>` : ''; };
+  render(`<div class="top"><button class="back" id="x" aria-label="뒤로">‹</button><span class="chip green">시험 조심 한자</span><span class="spacer"></span><button class="btn pink" id="go">문제 풀기</button></div>
+    <div class="card trapl">${part('읽는 소리가 바뀌어요', 'read')}${part('받침을 잘 봐요', 'spell')}</div>`, 'lesson soft');
+  on('.sound', e => voice(e.currentTarget.dataset.id, e.currentTarget.dataset.s, 'now'));
+  on('#x', () => { Voice.stop(); library(); }); on('#go', () => runQuiz('trap'));
 }
 // 대시보드에서 들어오는 획순 다시 보기: 글자를 골라 순서를 보고, 원하면 따라 쓰기
 function review(n) {
@@ -351,7 +363,7 @@ function library() {
   const k = kid(), have = new Set(Object.keys(k.chars));
   const groups = SESSIONS.map((S, i) => [i, [...S.chars].filter(c => !S.boss && have.has(c))]).filter(([, cs]) => cs.length);
   const all = groups.flatMap(([, cs]) => cs);
-  render(`<div class="top"><button class="back" id="x" aria-label="숲으로">‹</button><span class="chip green">배운 한자 ${all.length}글자</span><span class="spacer"></span></div>
+  render(`<div class="top"><button class="back" id="x" aria-label="숲으로">‹</button><span class="chip green">배운 한자 ${all.length}글자</span><span class="spacer"></span>${TRAPS.some(t => t.need.every(c => have.has(c))) ? '<button class="chip libbtn" id="trap">⚠️ 시험 조심 한자</button>' : ''}</div>
     <div class="lib">
       <div class="card list">${groups.map(([i, cs]) => `<div class="grp"><small>${i + 1}회차</small><div class="cs">${cs.map(c => `<button class="lc" data-c="${c}"><span class="hz">${c}</span><small>${CH[c].h} ${CH[c].e}</small></button>`).join('')}</div></div>`).join('')}</div>
       <div class="side">${talk('bunny', 'prop', '보고 싶은 한자를 눌러 봐!', true)}
@@ -367,6 +379,7 @@ function library() {
     voice(hId(c), `${x.h} ${x.e}`);
   };
   on('.lc', e => pick(e.currentTarget.dataset.c));
+  on('#trap', () => { Writer.stop(); Voice.stop(); trapPage(); });
   on('#again', () => Writer.replay());
   on('#trace', () => Writer.trace());
   on('#x', () => { Writer.stop(); Voice.stop(); dash(); });
@@ -454,7 +467,7 @@ async function make(el, c, opt = {}) {
 // ---------- 5. 퀴즈 ----------
 function runQuiz(mode, n) {
   // 단어 자료(more.js)가 빠진 채 열렸으면 먼저 불러온다
-  if ((mode === 'words' || mode === 'write') && typeof MORE_WORDS === 'undefined') {
+  if (typeof TRAPS === 'undefined') {
     const s = document.createElement('script'); s.src = 'js/more.js';
     s.onload = () => runQuiz(mode, n); s.onerror = () => toast('인터넷에 연결한 뒤 앱을 다시 열어 주세요');
     document.head.appendChild(s); return;
@@ -464,12 +477,15 @@ function runQuiz(mode, n) {
   if (mode === 'daily') { Qs = Quiz.daily(KID); helper = 'dog'; title = '매일 퀴즈'; pass = 0; }
   else if (mode === 'mini') { const L = k.log[t] || {}; const s = SESSIONS[(L.s || [k.done - 1]).slice(-1)[0]]; Qs = Quiz.mini(KID, [...s.chars]); helper = 'bunny'; title = '미니테스트'; pass = 4; }
   else if (mode === 'words') { Qs = Quiz.words(KID); helper = 'cat'; title = '단어 퀴즈'; pass = 0; }
+  else if (mode === 'trap') { Qs = Quiz.traps(KID, 9); helper = 'dog'; title = '시험 조심 문제'; pass = 0; }
   else if (mode === 'write') { Qs = Quiz.writing(KID); helper = 'bunny'; title = '쓰기 퀴즈'; pass = 0; }
   else { Qs = Quiz.boss(KID, [...SESSIONS[n].chars]); helper = k.partner; title = '보스 퀘스트'; pass = 16; }
   if (!Qs.length) { toast('먼저 1회차 숲길을 걸어요'); return dash(); }
   const res = [];
   let i = 0, tries = 0, tok = 0;
-  const practice = mode === 'words' || mode === 'write';
+  const practice = mode === 'words' || mode === 'write' || mode === 'trap';
+  // 시험 조심 문제는 맞히면 뒤로, 틀리면 앞으로 보내 다시 나오게 한다
+  const trapLog = (q, ok) => { if (!q.trap) return; const m = k.trap || (k.trap = {}); m[q.trap] = ok ? Math.max(0, m[q.trap] || 0) + 1 : -1; };
   const show = () => {
     const q = Qs[i]; tries = 0; const me = ++tok;
     if (q.type === 'write') return showWrite(q, me);
@@ -477,7 +493,7 @@ function runQuiz(mode, n) {
     const body = (q.big ? `<div class="qbig ${[...q.big.replace(/<[^>]+>/g, '')].length > 2 ? 'long' : ''}">${q.bigHtml ? q.big : esc(q.big)}</div>` : '') + (q.sent ? `<div class="qsent">${q.sent}</div>` : '');
     render(`<div class="top"><button class="back" id="x" aria-label="그만하기">‹</button><span class="chip green">${title}</span>${prog}<span class="spacer"></span><span class="chip">${i + 1} / ${Qs.length}</span></div>
       <div class="qwrap"><div class="helper"><img id="hp" class="pop ${helper === 'bunny' ? 'flip' : ''}" src="${spr(helper, 'wave')}" alt=""><div class="say" id="say">${nm(helper)}: 천천히 골라 봐!</div></div>
-      <div class="card qbox"><div class="ask">${esc(q.ask)}</div>${body}<div class="opts">${q.choices.map(c => `<button class="opt ${q.han ? 'hz' : ''} ${q.small ? 'sm' : ''}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div><div id="hint"></div></div></div>`, 'quiz soft');
+      <div class="card qbox"><div class="ask">${esc(q.ask)}</div>${body}<div class="opts">${q.choices.map(c => `<button class="opt ${q.han ? 'hz' : ''} ${q.small ? 'sm' : ''} ${q.plain ? 'plain' : ''}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div><div id="hint"></div></div></div>`, 'quiz soft');
   on('#x', () => { if (confirmLeave()) { tok++; Voice.stop(); dash(); } });
   on('.opt', e => pickAns(e.currentTarget));
   const intro = mode === 'words' ? 'l_wq_start' : mode === 'write' ? 'l_wr_start' : `l_quiz_start_${helper}`;
@@ -539,20 +555,20 @@ const countDemo = async (q, me) => {
   const pickAns = btn => {
     const q = Qs[i], v = btn.dataset.v, hp = $app.querySelector('#hp'), say = $app.querySelector('#say');
     if (v === q.ans) {
-      btn.classList.add('ok'); res[i] = tries === 0; Store.answer(KID, q.c, tries === 0, q.type);
+      btn.classList.add('ok'); res[i] = tries === 0; Store.answer(KID, q.c, tries === 0, q.type); trapLog(q, tries === 0);
       hp.src = spr(helper, 'jump'); say.textContent = tries === 0 ? '딩동댕! 맞았어!' : '맞았어! 잘 찾았어!'; chime(true);
       const rid = (tries === 0 ? ['l_right1', 'l_right2', 'l_right3'][Math.floor(Math.random() * 3)] : 'l_right_retry') + '_' + helper, me = tok;
       $app.querySelectorAll('.opt').forEach(b => b.style.pointerEvents = 'none');
-      if (q.word) { $app.querySelector('#hint').innerHTML = `<div class="hintbox"><b class="hz">${q.word.w}</b> ${q.word.r} · ${esc(q.word.m)}</div>`; Voice.play([[rid], [q.word.id, `${q.word.r}. ${q.word.m}`]], 'now').then(() => setTimeout(() => { if (me === tok) next(); }, 700)); }
+      if (q.word) { $app.querySelector('#hint').innerHTML = `<div class="hintbox"><b class="hz">${q.word.w}</b> ${q.word.r} · ${esc(q.trap ? q.hint : q.word.m)}</div>`; Voice.play([[rid], [q.word.id, `${q.word.r}. ${q.word.m}`]], 'now').then(() => setTimeout(() => { if (me === tok) next(); }, 700)); }
       else { voice(rid, null, 'now'); setTimeout(() => { if (me === tok) next(); }, 1500); }
     } else {
       tries++; btn.classList.add('ng'); chime(false);
       if (tries === 1 && q.type === 'count') { hp.src = spr(helper, 'comfort'); say.textContent = `${nm(helper)}: 괜찮아! 한 획씩 같이 세어 볼까?`; voice('l_wr_count_help', null, 'now');
         const me = tok; $app.querySelectorAll('.opt').forEach(b => b.style.pointerEvents = 'none');
         countDemo(q, me).then(() => { if (me !== tok) return; say.textContent = `${nm(helper)}: 몇 획이었지? 다시 골라 봐!`; $app.querySelectorAll('.opt:not(.ng)').forEach(b => b.style.pointerEvents = ''); }); }
-      else if (tries === 1) { hp.src = spr(helper, 'think'); say.textContent = '음… 다시 골라 볼까?'; voice('l_wrong1_' + helper, null, 'now'); $app.querySelector('#hint').innerHTML = `<div class="hintbox">힌트: ${esc(q.hint)}</div>`; }
+      else if (tries === 1) { hp.src = spr(helper, 'think'); say.textContent = '음… 다시 골라 볼까?'; voice('l_wrong1_' + helper, null, 'now'); $app.querySelector('#hint').innerHTML = `<div class="hintbox">힌트: ${esc(q.hint1 || q.hint)}</div>`; }
       else {
-        res[i] = false; Store.answer(KID, q.c, false, q.type);
+        res[i] = false; Store.answer(KID, q.c, false, q.type); trapLog(q, false);
         hp.src = spr(helper, 'comfort'); say.textContent = '괜찮아! 정답을 같이 보자.'; if (q.word) Voice.play([['l_wrong2_' + helper], [q.word.id, `${q.word.r}. ${q.word.m}`]], 'now'); else voice('l_wrong2_' + helper, null, 'now');
         $app.querySelectorAll('.opt').forEach(b => { b.style.pointerEvents = 'none'; if (b.dataset.v === q.ans) b.classList.add('ok'); });
         $app.querySelector('#hint').innerHTML = `<div class="hintbox">정답은 <b>${esc(q.ans)}</b> · ${esc(q.hint)}</div><div class="row" style="margin-top:10px"><button class="btn" id="nx">다음 문제</button></div>`;
@@ -566,6 +582,7 @@ const countDemo = async (q, me) => {
     let stamp = '', msg = '';
     if (mode === 'words') { L.wq = true; L.wqScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '새 단어를 많이 알게 됐어요!'; }
     else if (mode === 'write') { L.wr = true; L.wrScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '오늘도 한자를 멋지게 썼어요!'; }
+    else if (mode === 'trap') { stamp = star('stamp'); msg = '헷갈리는 한자를 잘 연습했어요!'; }
     else if (mode === 'daily') { L.quiz = true; L.quizScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '출석 도장 쾅! 내일 또 만나!'; }
     else if (mode === 'mini') { L.miniTry = (L.miniTry || 0) + 1; if (ok) { L.mini = true; stamp = flower('stamp'); msg = '꽃 도장을 받았어요!'; } else msg = `${pass}개를 맞히면 꽃 도장! 틀린 한자를 다시 보고 도전해 볼까?`; }
     else { if (ok) { L.star = true; (L.s = L.s || []).push(n); if (k.done === n) k.done = n + 1; stamp = star('stamp'); msg = `${ZONES[SESSIONS[n].z].n} 통과! 별 도장과 함께 ${n < 19 ? '다음 숲이 열렸어요' : '숲길을 완주했어요'}!`; }
@@ -578,7 +595,7 @@ const countDemo = async (q, me) => {
       <div class="card" style="padding:12px 20px;font-size:22px">${msg}${wrong.length ? `<br><small style="color:var(--soft)">다시 볼 한자: <span class="hz" style="font-size:26px">${[...new Set(wrong)].join(' ')}</span></small>` : ''}</div>
       <div class="row">${!ok && mode !== 'daily' && !practice ? '<button class="btn pink" id="re">다시 도전</button>' : ''}<button class="btn" id="dash">숲으로 가기</button></div>`, 'result soft');
     chime(ok || mode === 'daily' || practice);
-    if (practice) voice(mode === 'words' ? 'l_wq_done' : 'l_wr_done'); else voice(mode === 'daily' ? 'l_daily_done' : mode === 'mini' ? (ok ? 'l_mini_pass' : 'l_mini_fail') : (ok ? (n < 19 ? 'l_boss_pass' : 'l_boss_final') : 'l_boss_fail') + '_' + helper);
+    if (practice) voice(mode === 'words' ? 'l_wq_done' : mode === 'trap' ? 'l_right3_dog' : 'l_wr_done'); else voice(mode === 'daily' ? 'l_daily_done' : mode === 'mini' ? (ok ? 'l_mini_pass' : 'l_mini_fail') : (ok ? (n < 19 ? 'l_boss_pass' : 'l_boss_final') : 'l_boss_fail') + '_' + helper);
     on('#dash', dash); on('#re', () => runQuiz(mode, n));
   };
   show();

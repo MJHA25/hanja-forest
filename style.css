@@ -256,3 +256,12 @@ h1,h2,h3{font-family:var(--fun);font-weight:400;margin:0;line-height:1.15}
 .writebox.sm{width:min(170px,24vh)}
 .cnt .num{font-family:var(--fun);font-size:28px}
 .cnt .num b{color:var(--pink);font-size:40px}
+/* 시험 조심 한자 */
+.care{font-size:19px;background:#fff1c9;border-radius:14px;padding:6px 14px}
+.care u,.trapc u{color:#d6336c;text-decoration-thickness:3px;text-underline-offset:4px}
+.trapc{background:#fffaf0;border-color:#f0cf8a}
+.trapl{flex:1;min-height:0;overflow:auto;padding:14px 18px;position:relative;-webkit-overflow-scrolling:touch}
+.trapl h2{font-size:24px;margin:6px 0 8px}
+.trapl .words{margin-bottom:14px}
+.opt.plain{font-family:'Apple SD Gothic Neo',sans-serif;font-weight:600}
+.trapl .words{max-width:none;width:100%}
