@@ -107,7 +107,7 @@ function home() {
     const k = Store.kid(id), L = k.log[t] || {};
     const pic = k.onboarded ? `<div class="pic"><img class="hop" src="${spr(k.partner, 'wave')}" alt=""></div>` : `<div class="pic inv"><img src="assets/envelope.jpg" alt="숲에서 온 편지"></div>`;
     const st = !k.onboarded ? '숲에서 초대장이 왔어요!' : (L.s && L.s.length) ? '오늘 발자국 쾅! 찍었어요' : L.quiz ? '오늘 퀴즈 완료!' : '오늘 숲길이 기다려요';
-    return `<button class="card kidcard" data-id="${id}">${pic}<h2>${KIDS[id].name}</h2><span class="today">${st}</span>${k.onboarded ? `<small>${k.done}/20 회차 · 꽃 ${flowers(k)}/64</small>` : ''}</button>`;
+    return `<button class="card kidcard" data-id="${id}">${pic}<h2>${KIDS[id].name}</h2><span class="today">${st}</span>${k.onboarded ? `<small>${Garden.active(k) ? `꽃밭 ${Garden.st(k).days}/10일` : `${k.done}/20 회차`} · 꽃 ${flowers(k)}/64</small>` : ''}</button>`;
   }).join('');
   render(`<h1>누가 숲에 왔니?</h1><div class="kids">${cards}</div><button class="parent" id="par">부모님</button>`, 'home');
   on('.kidcard', e => { KID = e.currentTarget.dataset.id; kid().onboarded ? dash() : invite(0); });
@@ -180,6 +180,7 @@ function stonePos(n) {
   return out;
 }
 function quests(k, t) {
+  if (Garden.active(k)) return Garden.quests(k, t);
   const L = k.log[t] || {}, n = k.done, s = SESSIONS[n], learned = Object.keys(k.chars).length;
   const studied = (L.s || []).length > 0;
   const q = [];
@@ -200,25 +201,28 @@ if (n >= 20) {
 }
 function dash() {
   const k = kid(), t = Store.today(), L = k.log[t] || {}, p = k.partner;
+  const G = Garden.on(k) ? Garden.st(k) : null, gi = G ? Garden.no(G.days) : -1, gOn = Garden.active(k);
+  if (G && G.seen <= gi) return Garden.arrive(gi); // 새 꽃밭에 도착하면 먼저 축하
   if (!calMonth || calMonth.kid !== KID) { const d = Store.parse(t); calMonth = { kid: KID, y: d.getFullYear(), m: d.getMonth() }; }
   const next = Math.min(k.done + 1, 20);
   const dday = Store.diffDays(t, EXAM_DATE);
   const right = `<span class="chip">${flower('x').replace('class="x"', 'style="width:24px;height:24px"')} 꽃 ${flowers(k)}/64</span>`;
   const Q = quests(k, t), nd = Q.filter(x => x.state === 'done').length;
   // 퀘스트 3개 완료 보상
-  if (nd === 3 && !L.seeds) { Store.day(KID, t).seeds = true; k.seeds = (k.seeds || 0) + 3; Store.save(); setTimeout(() => { toast('오늘 퀘스트 완료! 꽃씨 3개를 받았어요'); chime(true); voice(`l_quest_all_${p}`); }, 400); }
+  if (nd === 3 && !L.seeds && !gOn) { Store.day(KID, t).seeds = true; k.seeds = (k.seeds || 0) + 3; Store.save(); setTimeout(() => { toast('오늘 퀘스트 완료! 꽃씨 3개를 받았어요'); chime(true); voice(`l_quest_all_${p}`); }, 400); }
   // 달력
   const { y, m } = calMonth, first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
   let cells = WD.map(w => `<div class="w">${w}</div>`).join('') + '<div class="d e"></div>'.repeat(first);
-  let cntS = 0, cntM = 0;
+  let cntS = 0, cntM = 0, cntG = 0;
   for (let d = 1; d <= days; d++) {
     const ds = Store.ymd(new Date(y, m, d)), e = k.log[ds] || {};
     let inner = '';
     if (e.star) inner = star();
+    else if (e.gd) inner = `<span class="gf">${Garden.flowerSvg('cosmos')}</span>`;
     else if (e.s && e.s.length) inner = paw(p);
     else if (e.quiz) inner = dot();
     if (e.mini) inner += flower();
-    if (e.s && e.s.length) cntS++; if (e.mini) cntM++;
+    if (e.s && e.s.length) cntS++; if (e.mini) cntM++; cntG += e.gd || 0;
     if (k.exam && ds === EXAM_DATE) inner += '<span class="ex">시험</span>';
     const hol = ds.endsWith('12-25') || ds.endsWith('01-01');
     cells += `<div class="d ${ds === t ? 't' : ''} ${hol ? 'x' : ''}">${d}${inner}</div>`;
@@ -236,44 +240,47 @@ const today = (L.s || []).filter(i => !SESSIONS[i].boss);
 let rv = today.length ? today[today.length - 1] : -1;
 if (rv < 0) for (let i = k.done - 1; i >= 0; i--) if (!SESSIONS[i].boss) { rv = i; break; }
 // 오늘 퀘스트를 다 하면 다음 회차를 미리 할 수 있다 (횟수 제한 없음)
-const more = nd === 3 && k.done < 20 ? `<button class="btn pink more" id="more">🌱 ${k.done + 1}회차${SESSIONS[k.done].boss ? ' 보스' : ''} 미리 하기</button>` : '';
+const more = nd === 3 && gOn ? `<button class="btn pink more" id="moreg">🌱 ${G.days + 1}일째 미리 하기</button>` : nd === 3 && k.done < 20 ? `<button class="btn pink more" id="more">🌱 ${k.done + 1}회차${SESSIONS[k.done].boss ? ' 보스' : ''} 미리 하기</button>` : '';
 const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ 획순 다시 보기</span><span class="hzs">${[...SESSIONS[rv].chars].map(c => `<b>${c}</b>`).join('')}</span></button>`;
 
   render(`
     <div class="top">
       <span class="chip"><img src="${spr(p, 'wave')}" alt="">${esc(KIDS[KID].name)}이 숲</span>
       <span class="chip">${dateLabel(t)}</span>
-      <span class="chip green">${(L.s || []).length ? `오늘 ${L.s.map(i => i + 1).join('·')}회차 완료` : k.done >= 20 ? '숲길 완주!' : `오늘은 ${next}회차`}</span>
+      <span class="chip green">${(L.s || []).length && !G ? `오늘 ${L.s.map(i => i + 1).join('·')}회차 완료` : gOn ? `${GARDENS[gi].n} ${nd === 3 ? `${G.days}일째 완료` : `${G.days + 1}일째`}` : k.done >= 20 ? '꽃밭 여정 완주!' : `오늘은 ${next}회차`}</span>
       ${right}
       <span class="spacer"></span>
       ${Object.keys(k.chars).length ? `<button class="chip libbtn" id="lib">📖 배운 한자 ${Object.keys(k.chars).length}</button>` : ''}
-      ${k.seeds ? `<span class="chip">꽃씨 ${k.seeds}</span>` : ''}
+      ${G ? '<button class="chip libbtn" id="gview">🌷 꽃밭 구경</button>' : ''}
+      ${k.seeds && !gOn ? `<span class="chip">꽃씨 ${k.seeds}</span>` : ''}
       <button class="back" id="home" aria-label="다른 친구로 바꾸기" title="바꾸기">⇄</button>
     </div>
     <div class="main">
       <section class="card cal">
         <div class="hd"><button id="pm" aria-label="이전 달">‹</button><h2>${y !== Store.parse(t).getFullYear() ? y + '년 ' : ''}${m + 1}월 도장 달력</h2><button id="nm" aria-label="다음 달">›</button></div>
-        <div class="sum">이번 달 숲길 ${cntS}번 · 미니테스트 꽃 ${cntM}개</div>
+        <div class="sum">이번 달 ${G ? `꽃밭 테스트 ${cntG}일치 · ` : ''}숲길 ${cntS}번 · 미니테스트 꽃 ${cntM}개</div>
         <div class="g7">${cells}</div>
-        <div class="legend"><span>${paw(p, 'l').replace('class="l"', '')} 숲길 완료</span><span>${flower('l').replace('class="l"', '')} 미니테스트 통과</span><span>${dot().replace('class="dot"', '')} 퀴즈만</span><span>${star('l').replace('class="l"', '')} 보스 통과</span></div>
+        <div class="legend">${G ? `<span>${Garden.flowerSvg('cosmos')} 꽃밭 테스트</span>` : ''}<span>${paw(p, 'l').replace('class="l"', '')} 숲길 완료</span><span>${flower('l').replace('class="l"', '')} 미니테스트 통과</span><span>${dot().replace('class="dot"', '')} 퀴즈만</span><span>${star('l').replace('class="l"', '')} 보스 통과</span></div>
       </section>
       <section class="card quest">
-        <h2>오늘의 퀘스트 — ${k.done >= 20 ? '셋 다 하면 꽃씨 3개!' : `셋 다 하면 ${nm(p)}가 한 칸 앞으로!`}</h2>
-        <div class="qs">${Q.map((q, i) => `<button class="qc ${q.state}" data-i="${i}" ${q.state === 'todo' ? '' : 'aria-disabled="true"'}><div class="im"><img class="${q.state === 'done' ? 'hop' : ''} ${q.a === 'bunny' ? 'flip' : ''}" src="${spr(q.a, q.state === 'done' ? 'jump' : q.state === 'todo' ? 'wave' : 'think')}" alt=""></div><b>${nm(q.a)}의 퀘스트</b><small>${q.title}<br>${q.sub}</small><span class="st">${q.label}</span></button>`).join('')}</div>
-        <div class="qbar">오늘 퀘스트 ${nd}/3<i><b style="width:${nd / 3 * 100}%"></b></i></div><div class="extra">${rvRow}${more}</div>
+        <h2>오늘의 ${gOn ? '테스트' : '퀘스트'} — ${gOn ? '셋 다 하면 꽃 세 송이가 피어요!' : k.done >= 20 ? '셋 다 하면 꽃씨 3개!' : `셋 다 하면 ${nm(p)}가 한 칸 앞으로!`}</h2>
+        <div class="qs">${Q.map((q, i) => `<button class="qc ${q.state}" data-i="${i}" ${q.state === 'todo' ? '' : 'aria-disabled="true"'}><div class="im"><img class="${q.state === 'done' ? 'hop' : ''} ${q.a === 'bunny' ? 'flip' : ''}" src="${spr(q.a, q.state === 'done' ? 'jump' : q.state === 'todo' ? 'wave' : 'think')}" alt=""></div><b>${nm(q.a)}의 ${gOn ? '테스트' : '퀘스트'}</b><small>${q.title}<br>${q.sub}</small><span class="st">${q.label}</span></button>`).join('')}</div>
+        <div class="qbar">오늘 ${gOn ? '테스트' : '퀘스트'} ${nd}/3<i><b style="width:${nd / 3 * 100}%"></b></i></div><div class="extra">${rvRow}${more}</div>
       </section>
     </div>
-    <div class="trail">${stones}${walker}<div class="goal">${goal}</div></div>`, 'dash');
+    ${G ? Garden.trail(k) : `<div class="trail">${stones}${walker}<div class="goal">${goal}</div></div>`}`, G ? `dash g${gi + 1}` : 'dash');
   on('#home', home);
-  if (!greeted.has(KID + t)) { greeted.add(KID + t); voice(`l_dash_${p}`); }
+  if (!greeted.has(KID + t)) { greeted.add(KID + t); voice(`${gOn ? 'l_g_dash' : 'l_dash'}_${p}`); }
   on('#rv', () => review(rv));
   on('#lib', library);
   on('#more', () => lesson(k.done));
+  on('#moreg', () => { G.extra = true; Store.save(); dash(); });
+  on('#gview', () => Garden.view());
   on('#pm', () => { calMonth.m--; if (calMonth.m < 0) { calMonth.m = 11; calMonth.y--; } dash(); });
   on('#nm', () => { calMonth.m++; if (calMonth.m > 11) { calMonth.m = 0; calMonth.y++; } dash(); });
   on('.qc', e => { const q = Q[+e.currentTarget.dataset.i];
     if (q.state === 'lock') { toast(q.label); if (q.go !== 'lesson') voice(`l_locked_${p}`); return; } if (q.state !== 'todo') { toast('벌써 통과했어요!'); return; }
-    if (q.go === 'daily') runQuiz('daily'); else if (q.go === 'lesson') lesson(k.done); else if (q.go === 'mini') runQuiz('mini'); else if (q.go === 'words' || q.go === 'write') runQuiz(q.go); });
+    if (q.go === 'daily') runQuiz('daily'); else if (q.go === 'lesson') lesson(k.done); else if (q.go === 'mini') runQuiz('mini'); else if (q.go) runQuiz(q.go); });
 }
 
 // ---------- 4. 오늘의 숲길 (학습 회차) ----------
@@ -461,11 +468,13 @@ async function make(el, c, opt = {}) {
     });
   } catch (e) { return null; }
 }
-  return { mount, make, trace, replay: () => { if (w) run(); else if (cur) mount(cur.el, cur.c, cur.say, cur.ready); }, stop };
+  // 획 모양만 받아 온다 (몇 번째 획 문제용). 못 받으면 null
+  const strokes = c => fetch(DATA + encodeURIComponent(MAP[c] || c) + '.json').then(r => r.ok ? r.json() : null).then(j => j && j.strokes).catch(() => null);
+  return { mount, make, strokes, trace, replay: () => { if (w) run(); else if (cur) mount(cur.el, cur.c, cur.say, cur.ready); }, stop };
 })();
 
 // ---------- 5. 퀴즈 ----------
-function runQuiz(mode, n) {
+function runQuiz(mode, n, ready) {
   // 단어 자료(more.js)가 빠진 채 열렸으면 먼저 불러온다
   if (typeof TRAPS === 'undefined') {
     const s = document.createElement('script'); s.src = 'js/more.js';
@@ -473,8 +482,12 @@ function runQuiz(mode, n) {
     document.head.appendChild(s); return;
   }
   const k = kid(), t = Store.today();
-  let Qs, helper, title, pass;
-  if (mode === 'daily') { Qs = Quiz.daily(KID); helper = 'dog'; title = '매일 퀴즈'; pass = 0; }
+  const part = Garden.PART[mode]; // 꽃밭 테스트 (gw 단어, gs 획순, gb 쓰기)
+  if (part && !ready) { const id = KID; Promise.resolve(Garden.make(mode, id)).then(q => { if (KID === id) runQuiz(mode, n, q); }); return; }
+  let Qs, helper, title, pass, dayDone = false;
+  const sc = part ? `quiz soft g${Garden.no(Garden.st(k).days) + 1}` : 'quiz soft';
+  if (part) { Qs = ready; helper = part[0]; title = `${Garden.st(k).days + 1}일째 ${part[1]}`; pass = 0; }
+  else if (mode === 'daily') { Qs = Quiz.daily(KID); helper = 'dog'; title = '매일 퀴즈'; pass = 0; }
   else if (mode === 'mini') { const L = k.log[t] || {}; const s = SESSIONS[(L.s || [k.done - 1]).slice(-1)[0]]; Qs = Quiz.mini(KID, [...s.chars]); helper = 'bunny'; title = '미니테스트'; pass = 4; }
   else if (mode === 'words') { Qs = Quiz.words(KID); helper = 'cat'; title = '단어 퀴즈'; pass = 0; }
   else if (mode === 'trap') { Qs = Quiz.traps(KID, 9); helper = 'dog'; title = '시험 조심 문제'; pass = 0; }
@@ -483,7 +496,7 @@ function runQuiz(mode, n) {
   if (!Qs.length) { toast('먼저 1회차 숲길을 걸어요'); return dash(); }
   const res = [];
   let i = 0, tries = 0, tok = 0;
-  const practice = mode === 'words' || mode === 'write' || mode === 'trap';
+  const practice = mode === 'words' || mode === 'write' || mode === 'trap' || !!part;
   // 시험 조심 문제는 맞히면 뒤로, 틀리면 앞으로 보내 다시 나오게 한다
   const trapLog = (q, ok) => { if (!q.trap) return; const m = k.trap || (k.trap = {}); m[q.trap] = ok ? Math.max(0, m[q.trap] || 0) + 1 : -1; };
   const show = () => {
@@ -493,11 +506,12 @@ function runQuiz(mode, n) {
     const body = (q.big ? `<div class="qbig ${[...q.big.replace(/<[^>]+>/g, '')].length > 2 ? 'long' : ''}">${q.bigHtml ? q.big : esc(q.big)}</div>` : '') + (q.sent ? `<div class="qsent">${q.sent}</div>` : '');
     render(`<div class="top"><button class="back" id="x" aria-label="그만하기">‹</button><span class="chip green">${title}</span>${prog}<span class="spacer"></span><span class="chip">${i + 1} / ${Qs.length}</span></div>
       <div class="qwrap"><div class="helper"><img id="hp" class="pop ${helper === 'bunny' ? 'flip' : ''}" src="${spr(helper, 'wave')}" alt=""><div class="say" id="say">${nm(helper)}: 천천히 골라 봐!</div></div>
-      <div class="card qbox"><div class="ask">${esc(q.ask)}</div>${body}<div class="opts">${q.choices.map(c => `<button class="opt ${q.han ? 'hz' : ''} ${q.small ? 'sm' : ''} ${q.plain ? 'plain' : ''}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div><div id="hint"></div></div></div>`, 'quiz soft');
+      <div class="card qbox"><div class="ask">${esc(q.ask)}</div>${body}<div class="opts ${q.pics ? 'pics' : q.type === 'order' ? 'ords' : ''}" ${q.nth ? `style="--n:${q.choices.length}"` : ''}>${q.choices.map(c => `<button class="opt ${q.han ? 'hz' : ''} ${q.small ? 'sm' : ''} ${q.plain ? 'plain' : ''}" data-v="${esc(c)}">${q.pics ? q.pics[c] : esc(c)}</button>`).join('')}</div><div id="hint"></div></div></div>`, sc);
   on('#x', () => { if (confirmLeave()) { tok++; Voice.stop(); dash(); } });
   on('.opt', e => pickAns(e.currentTarget));
-  const intro = mode === 'words' ? 'l_wq_start' : mode === 'write' ? 'l_wr_start' : `l_quiz_start_${helper}`;
-  if (q.type === 'count') Voice.play(i === 0 ? [[intro], ['l_wr_count']] : [['l_wr_count']]);
+  const intro = part ? `l_${mode}_start` : mode === 'words' ? 'l_wq_start' : mode === 'write' ? 'l_wr_start' : `l_quiz_start_${helper}`;
+  const askId = q.type === 'count' ? (part ? 'l_gs_count' : 'l_wr_count') : q.type === 'nth' ? 'l_nth' + q.nth : q.type === 'order' ? 'l_gs_order' : null;
+  if (askId) Voice.play(i === 0 ? [[intro], [askId]] : [[askId]]);
   else if (i === 0) voice(intro);
 };
 const topBar = () => `<div class="top"><button class="back" id="x" aria-label="그만하기">‹</button><span class="chip green">${title}</span><div class="prog">${Qs.map((_, j) => `<i class="${j < i ? (res[j] ? 'o' : 'x') : j === i ? 'c' : ''}"></i>`).join('')}</div><span class="spacer"></span><span class="chip">${i + 1} / ${Qs.length}</span></div>`;
@@ -506,9 +520,9 @@ const showWrite = async (q, me) => {
   const x = CH[q.c];
   render(`${topBar()}<div class="qwrap"><div class="helper"><img id="hp" class="pop flip" src="${spr(helper, 'wave')}" alt=""><div class="say" id="say">${nm(helper)}: 기억나는 대로 써 봐!</div></div>
     <div class="card qbox wq"><div class="ask">${esc(q.ask)}</div><div class="writebox" id="wb"></div>
-    <div class="row"><button class="btn ghost" id="help">🙋 순서 알려 줘</button></div><div id="hint"></div></div></div>`, 'quiz soft');
+    <div class="row"><button class="btn ghost" id="help">🙋 순서 알려 줘</button></div><div id="hint"></div></div></div>`, sc);
   on('#x', () => { if (confirmLeave()) { tok++; Voice.stop(); dash(); } });
-  Voice.play(i === 0 ? [['l_wr_start'], ['l_wr_write']] : [['l_wr_write']]);
+  Voice.play(i === 0 ? [[part ? 'l_gb_start' : 'l_wr_start'], ['l_wr_write']] : [['l_wr_write']]);
   const hp = $app.querySelector('#hp'), say = t => { const b = $app.querySelector('#say'); if (b) b.textContent = `${nm(helper)}: ${t}`; };
   const w = await Writer.make($app.querySelector('#wb'), q.c);
   if (me !== tok) return;
@@ -537,19 +551,20 @@ const showWrite = async (q, me) => {
 };
 // 획수를 틀리면: 글씨판에 한 획씩 그리며 같이 센다
 const countDemo = async (q, me) => {
-  const n = STROKES[q.c];
+  const n = q.nth || STROKES[q.c], pre = part ? 'd' : 'n'; // 꽃밭에서는 강아지가 센다
   $app.querySelector('#hint').innerHTML = `<div class="cnt"><div class="writebox sm" id="cb"></div><div class="num" id="cn">같이 세어 보자!</div></div>`;
   const w = await Writer.make($app.querySelector('#cb'), q.c, { showOutline: true, strokeAnimationSpeed: 1.3, delayBetweenStrokes: 0 });
   const cn = $app.querySelector('#cn');
-  if (!w || me !== tok) { if (cn) cn.textContent = `${q.c}은(는) ${n}획이에요.`; return; }
+  if (!w || me !== tok) { if (cn) cn.textContent = q.nth ? `${ORD[n]} 획까지 세어 봐요.` : `${q.c}은(는) ${n}획이에요.`; return; }
   await Voice.wait(1600);
   for (let s = 0; s < n; s++) {
     if (me !== tok) return;
-    cn.innerHTML = `<b>${s + 1}</b>획`; voice('n' + pad2(s + 1), `${COUNT_WORD[s + 1]} 획`, 'now');
+    cn.innerHTML = `<b>${s + 1}</b>획`; voice(pre + pad2(s + 1), `${COUNT_WORD[s + 1]} 획`, 'now');
     await new Promise(ok => w.animateStroke(s, { onComplete: ok }));
     await Voice.wait(450);
   }
-  if (me === tok) cn.innerHTML = `${q.c}은(는) <b>${n}획</b>!`;
+  if (me === tok && q.nth) $app.querySelector('#cb').innerHTML = q.pics ? q.pics['s' + (n - 1)] : q.big; // 찾던 획만 분홍색으로
+    if (me === tok) cn.innerHTML = q.nth ? `이게 <b>${ORD[n]}</b> 획!` : `${q.c}은(는) <b>${n}획</b>!`;
 };
   const confirmLeave = () => { const b = $app.querySelector('#x'); if (b.dataset.sure) return true; b.dataset.sure = 1; toast('한 번 더 누르면 숲으로 돌아가요'); return false; };
   const pickAns = btn => {
@@ -563,15 +578,15 @@ const countDemo = async (q, me) => {
       else { voice(rid, null, 'now'); setTimeout(() => { if (me === tok) next(); }, 1500); }
     } else {
       tries++; btn.classList.add('ng'); chime(false);
-      if (tries === 1 && q.type === 'count') { hp.src = spr(helper, 'comfort'); say.textContent = `${nm(helper)}: 괜찮아! 한 획씩 같이 세어 볼까?`; voice('l_wr_count_help', null, 'now');
+      if (tries === 1 && ['count', 'nth', 'order'].includes(q.type)) { hp.src = spr(helper, 'comfort'); say.textContent = `${nm(helper)}: 괜찮아! 한 획씩 같이 세어 볼까?`; voice(part ? 'l_gs_help' : 'l_wr_count_help', null, 'now');
         const me = tok; $app.querySelectorAll('.opt').forEach(b => b.style.pointerEvents = 'none');
-        countDemo(q, me).then(() => { if (me !== tok) return; say.textContent = `${nm(helper)}: 몇 획이었지? 다시 골라 봐!`; $app.querySelectorAll('.opt:not(.ng)').forEach(b => b.style.pointerEvents = ''); }); }
+        countDemo(q, me).then(() => { if (me !== tok) return; say.textContent = `${nm(helper)}: ${q.nth ? '이제 알겠지?' : '몇 획이었지?'} 다시 골라 봐!`; $app.querySelectorAll('.opt:not(.ng)').forEach(b => b.style.pointerEvents = ''); }); }
       else if (tries === 1) { hp.src = spr(helper, 'think'); say.textContent = '음… 다시 골라 볼까?'; voice('l_wrong1_' + helper, null, 'now'); $app.querySelector('#hint').innerHTML = `<div class="hintbox">힌트: ${esc(q.hint1 || q.hint)}</div>`; }
       else {
         res[i] = false; Store.answer(KID, q.c, false, q.type); trapLog(q, false);
         hp.src = spr(helper, 'comfort'); say.textContent = '괜찮아! 정답을 같이 보자.'; if (q.word) Voice.play([['l_wrong2_' + helper], [q.word.id, `${q.word.r}. ${q.word.m}`]], 'now'); else voice('l_wrong2_' + helper, null, 'now');
         $app.querySelectorAll('.opt').forEach(b => { b.style.pointerEvents = 'none'; if (b.dataset.v === q.ans) b.classList.add('ok'); });
-        $app.querySelector('#hint').innerHTML = `<div class="hintbox">정답은 <b>${esc(q.ans)}</b> · ${esc(q.hint)}</div><div class="row" style="margin-top:10px"><button class="btn" id="nx">다음 문제</button></div>`;
+        $app.querySelector('#hint').innerHTML = `<div class="hintbox">정답은 <b>${esc(q.ansText || q.ans)}</b> · ${esc(q.hint)}</div><div class="row" style="margin-top:10px"><button class="btn" id="nx">다음 문제</button></div>`;
         on('#nx', next);
       }
     }
@@ -580,7 +595,8 @@ const countDemo = async (q, me) => {
   const finish = () => {
     const score = res.filter(Boolean).length, L = Store.day(KID, t), ok = score >= pass;
     let stamp = '', msg = '';
-    if (mode === 'words') { L.wq = true; L.wqScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '새 단어를 많이 알게 됐어요!'; }
+    if (part) { dayDone = Garden.done(KID, mode, Qs, res); stamp = `<div class="stamp fs">${Garden.flowerSvg(mode === 'gw' ? 'cosmos' : mode === 'gs' ? 'sun' : 'daisy')}</div>`; msg = dayDone ? '오늘 테스트를 모두 끝냈어요! 꽃이 피려고 해요…' : '잘했어요! 남은 테스트도 해 볼까요?'; }
+    else if (mode === 'words') { L.wq = true; L.wqScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '새 단어를 많이 알게 됐어요!'; }
     else if (mode === 'write') { L.wr = true; L.wrScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '오늘도 한자를 멋지게 썼어요!'; }
     else if (mode === 'trap') { stamp = star('stamp'); msg = '헷갈리는 한자를 잘 연습했어요!'; }
     else if (mode === 'daily') { L.quiz = true; L.quizScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '출석 도장 쾅! 내일 또 만나!'; }
@@ -593,10 +609,10 @@ const countDemo = async (q, me) => {
     render(`${stamp}<img class="hero ${ok ? 'hop' : ''} ${helper === 'bunny' ? 'flip' : ''}" src="${spr(helper, pose)}" alt="">
       <div class="score">${score} / ${Qs.length}</div>
       <div class="card" style="padding:12px 20px;font-size:22px">${msg}${wrong.length ? `<br><small style="color:var(--soft)">다시 볼 한자: <span class="hz" style="font-size:26px">${[...new Set(wrong)].join(' ')}</span></small>` : ''}</div>
-      <div class="row">${!ok && mode !== 'daily' && !practice ? '<button class="btn pink" id="re">다시 도전</button>' : ''}<button class="btn" id="dash">숲으로 가기</button></div>`, 'result soft');
+      <div class="row">${!ok && mode !== 'daily' && !practice ? '<button class="btn pink" id="re">다시 도전</button>' : ''}<button class="btn ${dayDone ? 'pink' : ''}" id="dash">${dayDone ? '🌷 꽃 보러 가기' : part ? '꽃밭으로 가기' : '숲으로 가기'}</button></div>`, part ? `result ${sc.slice(5)}` : 'result soft');
     chime(ok || mode === 'daily' || practice);
-    if (practice) voice(mode === 'words' ? 'l_wq_done' : mode === 'trap' ? 'l_right3_dog' : 'l_wr_done'); else voice(mode === 'daily' ? 'l_daily_done' : mode === 'mini' ? (ok ? 'l_mini_pass' : 'l_mini_fail') : (ok ? (n < 19 ? 'l_boss_pass' : 'l_boss_final') : 'l_boss_fail') + '_' + helper);
-    on('#dash', dash); on('#re', () => runQuiz(mode, n));
+    if (part) voice('l_right3_' + helper); else if (practice) voice(mode === 'words' ? 'l_wq_done' : mode === 'trap' ? 'l_right3_dog' : 'l_wr_done'); else voice(mode === 'daily' ? 'l_daily_done' : mode === 'mini' ? (ok ? 'l_mini_pass' : 'l_mini_fail') : (ok ? (n < 19 ? 'l_boss_pass' : 'l_boss_final') : 'l_boss_fail') + '_' + helper);
+    on('#dash', dayDone ? Garden.bloom : () => dash()); on('#re', () => runQuiz(mode, n));
   };
   show();
 }
@@ -633,7 +649,7 @@ function parent(unlocked) {
     render(`<div class="ppanel">
       <div class="top"><button class="back" id="cx">‹</button><h2>부모님 화면</h2><span class="spacer"></span><div class="tabs">${Object.keys(KIDS).map(id => `<button data-id="${id}" class="${id === tab ? 'on' : ''}">${KIDS[id].name}</button>`).join('')}</div></div>
       <div class="card" style="padding:16px 20px"><div class="stats">
-        <div><b>${k.done}/20</b>회차 진도</div><div><b>${flowers(k)}/64</b>꽃 (완전히 익힘)</div><div><b>${Object.keys(cs).length}/64</b>배운 한자</div><div><b>${days}일</b>출석</div></div></div>
+        <div><b>${k.done}/20</b>회차 진도</div>${Garden.on(k) ? `<div><b>${Math.min(10, Garden.st(k).days)}/10일</b>꽃밭 테스트</div>` : ''}<div><b>${flowers(k)}/64</b>꽃 (완전히 익힘)</div><div><b>${Object.keys(cs).length}/64</b>배운 한자</div><div><b>${days}일</b>출석</div></div></div>
       <div class="card" style="padding:16px 20px"><h3 style="font-size:22px;margin-bottom:8px">64자 꽃밭 <small style="font-size:15px;color:var(--soft)">회색 아직 · 노랑 씨앗 · 초록 새싹 · 분홍 봉오리 · 진분홍 꽃</small></h3><div class="garden">${garden}</div></div>
       <div class="card bars" style="padding:16px 20px"><h3 style="font-size:22px;margin-bottom:6px">유형별 정답률 (처음 고른 답 기준)</h3>${types}
         <p style="margin:10px 0 0">자주 틀리는 한자: ${weak.length ? weak.map(([c, x]) => `<span class="hz" style="font-size:24px">${c}</span> ${x.ng}번`).join(' · ') : '아직 없어요'}</p></div>
@@ -661,6 +677,7 @@ function parent(unlocked) {
 }
 
 // ---------- 시작 ----------
+Object.assign(App, { render, dash, voice, chime, spr, kid, Voice, Writer, el: $app, id: () => KID });
 Store.load();
 Sprites.load(p => { const el = $app.querySelector('.loading p'); if (el) el.textContent = `숲 친구들이 오는 중… ${Math.round(p * 100)}%`; })
   .then(home)
