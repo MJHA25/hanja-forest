@@ -3,7 +3,7 @@
 const Quiz = (() => {
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const pickN = (arr, n, not = []) => shuffle(arr.filter(x => !not.includes(x))).slice(0, n);
-  const TYPE_NAME = { hun: '뜻 고르기', pick: '한자 찾기', sound: '문장 속 소리', word: '한자어 읽기', wmean: '뜻풀이', opp: '반대 짝꿍', tread: '조심할 읽기', tspell: '받침 조심', xread: '새 단어 읽기', xmean: '새 단어 뜻', xfind: '새 단어 찾기', xfill: '빈칸 한자', write: '한자 쓰기', count: '획수 세기', nth: '몇 번째 획 찾기', order: '획 순서 맞히기' };
+  const TYPE_NAME = { hun: '뜻 고르기', pick: '한자 찾기', sound: '문장 속 소리', word: '한자어 읽기', wmean: '뜻풀이', opp: '반대 짝꿍', tread: '조심할 읽기', tspell: '받침 조심', xread: '새 단어 읽기', xmean: '새 단어 뜻', xfind: '새 단어 찾기', xfill: '빈칸 한자', write: '한자 쓰기', count: '획수 세기', nth: '몇 번째 획 찾기', order: '획 순서 맞히기', pic: '그림 보고 한자', story: '이야기 속 한자', hangul: '한글로 쓰기' };
 
   function known(kid) { return Object.keys(Store.kid(kid).chars); }
   function pool(kid, extra = []) {
@@ -158,6 +158,8 @@ function countQ(c) {
       return { type: 'count', c, ask: `${x.h} ${x.e} — 이 한자는 몇 획일까요?`, big: c, choices: [...set].sort((a, b) => a - b).map(v => `${v}획`), ans: `${n}획`, hint: `한 획씩 세어 봐요. ${c}은(는) ${n}획이에요.` };
 }
 function writeQ(c) { return { type: 'write', c, ask: `'${CH[c].h} ${CH[c].e}'을(를) 기억해서 써 봐요!` }; }
-return { mini, boss, daily, traps, trapQ, words, writing, wordQ, countQ, writeQ, shuffle, TYPE_NAME };
+// 약점 숲길: 틀렸던 한자만 (한자 찾기 · 뜻 · 문장 속 소리를 돌아가며)
+function weak(cs) { const all = CHARS.map(x => x.c), ty = ['pick', 'hun', 'sound']; return shuffle(cs.map((c, i) => make(ty[i % 3], c, all, []))); }
+return { make, weak, mini, boss, daily, traps, trapQ, words, writing, wordQ, countQ, writeQ, shuffle, TYPE_NAME };
 
 })();

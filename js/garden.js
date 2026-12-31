@@ -63,10 +63,15 @@ const Garden = (() => {
         const pics = {}; [t, ...near].forEach(i => pics['s' + i] = strokeSvg(P, i));
         return { type: 'nth', c, nth: t + 1, ask: `${x.h} ${x.e} — ${ORD[t + 1]} 획은 어느 것일까요?`, choices: shuf(Object.keys(pics)), pics, ans: 's' + t, ansText: `${ORD[t + 1]} 획`, hint: '한 획씩 순서대로 세어 봐요.' };
       }
-      const t = shuf(idx)[0], near = shuf(idx.filter(i => i !== t)).sort((a, b) => Math.abs(a - t) - Math.abs(b - t)).slice(0, 3);
-      return { type: 'order', c, nth: t + 1, ask: `${x.h} ${x.e} — 분홍색 획은 몇 번째로 쓸까요?`, big: strokeSvg(P, t), bigHtml: true, choices: [t, ...near].sort((a, b) => a - b).map(i => ORD[i + 1]), ans: ORD[t + 1], hint: `분홍색 획은 ${ORD[t + 1]}로 써요.` };
+      return orderQ(c, P);
     });
     return [...qs, Quiz.countQ(cnt)];
+  }
+  // 분홍색 획이 몇 번째인지 묻는 문제 (모의고사도 함께 쓴다)
+  function orderQ(c, P) {
+      const x = CH[c], idx = P.map((_, i) => i);
+      const t = shuf(idx)[0], near = shuf(idx.filter(i => i !== t)).sort((a, b) => Math.abs(a - t) - Math.abs(b - t)).slice(0, 3);
+      return { type: 'order', c, nth: t + 1, ask: `${x.h} ${x.e} — 분홍색 획은 몇 번째로 쓸까요?`, big: strokeSvg(P, t), bigHtml: true, choices: [t, ...near].sort((a, b) => a - b).map(i => ORD[i + 1]), ans: ORD[t + 1], hint: `분홍색 획은 ${ORD[t + 1]}로 써요.` };
   }
   const writes = id => { const k = Store.kid(id); return pick(k, 3, 1).map(Quiz.writeQ); };
   const make = (mode, id) => mode === 'gw' ? words(id) : mode === 'gs' ? strokes(id) : writes(id);
@@ -171,5 +176,5 @@ const Garden = (() => {
       ${[0, 3, 6].map((i, j) => `<div class="flag" style="left:${X(i)}%;top:20%">${j <= no(d) ? '' : '🔒 '}${GARDENS[j].n}</div>`).join('')}
       <div class="walker" style="left:${d < DAYS ? X(d) : 93}%;top:${(d < DAYS ? Y(d) : 78) - 6}%"><img class="hop ${p === 'bunny' ? 'flip' : ''}" src="${spr(p, d < DAYS ? 'wave' : 'jump')}" alt=""></div><div class="goal">🌈 무지개 꽃숲</div></div>`;
   }
-  return { DAYS, PART, on, st, no, active, make, done, quests, arrive, bloom, view, trail, flowerSvg };
+  return { DAYS, PART, on, st, no, active, make, orderQ, done, quests, arrive, bloom, view, trail, flowerSvg };
 })();

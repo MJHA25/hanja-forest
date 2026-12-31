@@ -260,12 +260,12 @@ const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ 획순 
         <div class="hd"><button id="pm" aria-label="이전 달">‹</button><h2>${y !== Store.parse(t).getFullYear() ? y + '년 ' : ''}${m + 1}월 도장 달력</h2><button id="nm" aria-label="다음 달">›</button></div>
         <div class="sum">이번 달 ${G ? `꽃밭 테스트 ${cntG}일치 · ` : ''}숲길 ${cntS}번 · 미니테스트 꽃 ${cntM}개</div>
         <div class="g7">${cells}</div>
-        <div class="legend">${G ? `<span>${Garden.flowerSvg('cosmos')} 꽃밭 테스트</span>` : ''}<span>${paw(p, 'l').replace('class="l"', '')} 숲길 완료</span><span>${flower('l').replace('class="l"', '')} 미니테스트 통과</span><span>${dot().replace('class="dot"', '')} 퀴즈만</span><span>${star('l').replace('class="l"', '')} 보스 통과</span></div>
+        <div class="legend">${G ? `<span>${Garden.flowerSvg('cosmos')} 꽃밭 테스트</span>` : ''}<span>${paw(p, 'l').replace('class="l"', '')} 숲길 완료</span><span>${flower('l').replace('class="l"', '')} 미니테스트 통과</span><span>${dot().replace('class="dot"', '')} 퀴즈만</span><span>${star('l').replace('class="l"', '')} 보스${G ? '·모의고사' : ''} 통과</span></div>
       </section>
       <section class="card quest">
         <h2>오늘의 ${gOn ? '테스트' : '퀘스트'} — ${gOn ? '셋 다 하면 꽃 세 송이가 피어요!' : k.done >= 20 ? '셋 다 하면 꽃씨 3개!' : `셋 다 하면 ${nm(p)}가 한 칸 앞으로!`}</h2>
         <div class="qs">${Q.map((q, i) => `<button class="qc ${q.state}" data-i="${i}" ${q.state === 'todo' ? '' : 'aria-disabled="true"'}><div class="im"><img class="${q.state === 'done' ? 'hop' : ''} ${q.a === 'bunny' ? 'flip' : ''}" src="${spr(q.a, q.state === 'done' ? 'jump' : q.state === 'todo' ? 'wave' : 'think')}" alt=""></div><b>${nm(q.a)}의 ${gOn ? '테스트' : '퀘스트'}</b><small>${q.title}<br>${q.sub}</small><span class="st">${q.label}</span></button>`).join('')}</div>
-        <div class="qbar">오늘 ${gOn ? '테스트' : '퀘스트'} ${nd}/3<i><b style="width:${nd / 3 * 100}%"></b></i></div><div class="extra">${rvRow}${more}</div>
+        <div class="qbar">오늘 ${gOn ? '테스트' : '퀘스트'} ${nd}/3<i><b style="width:${nd / 3 * 100}%"></b></i></div><div class="extra">${rvRow}${Exam.open(k) ? `<button class="btn pink more" id="mock">📝 모의고사 ${k.mockNow ? '이어 풀기' : `${Exam.list(k).length + 1}회`}</button>` : ''}${more}</div>
       </section>
     </div>
     ${G ? Garden.trail(k) : `<div class="trail">${stones}${walker}<div class="goal">${goal}</div></div>`}`, G ? `dash g${gi + 1}` : 'dash');
@@ -275,6 +275,7 @@ const rvRow = rv < 0 ? '' : `<button class="review" id="rv"><span>✏️ 획순 
   on('#lib', library);
   on('#more', () => lesson(k.done));
   on('#moreg', () => { G.extra = true; Store.save(); dash(); });
+  on('#mock', () => Exam.menu());
   on('#gview', () => Garden.view());
   on('#pm', () => { calMonth.m--; if (calMonth.m < 0) { calMonth.m = 11; calMonth.y--; } dash(); });
   on('#nm', () => { calMonth.m++; if (calMonth.m > 11) { calMonth.m = 0; calMonth.y++; } dash(); });
@@ -347,11 +348,13 @@ function trapPage() {
   on('#x', () => { Voice.stop(); library(); }); on('#go', () => runQuiz('trap'));
 }
 // 대시보드에서 들어오는 획순 다시 보기: 글자를 골라 순서를 보고, 원하면 따라 쓰기
-function review(n) {
-  const chars = [...SESSIONS[n].chars];
+// 약점 숲길: 틀렸던 한자를 최대 10자까지 획순으로 보고, 퀴즈로 확인한다
+function weakPath() { const cs = (kid().weak || []).slice(0, 10); if (!cs.length) return dash(); review(-1, cs); }
+function review(n, weak) {
+  const chars = weak || [...SESSIONS[n].chars];
   const show = j => {
     const x = CH[chars[j]];
-    render(`<div class="top"><button class="back" id="x" aria-label="숲으로">‹</button><span class="chip green">${n + 1}회차 한자 획순 다시 보기</span></div>
+    render(`<div class="top"><button class="back" id="x" aria-label="숲으로">‹</button><span class="chip green">${weak ? `약점 숲길 ${j + 1}/${chars.length}` : `${n + 1}회차 한자 획순 다시 보기`}</span>${weak ? '<span class="spacer"></span><button class="btn pink" id="wq">퀴즈 풀기</button>' : ''}</div>
       <div class="stage">${talk('bunny', 'prop', `<b>${x.c}</b> (${x.h} ${x.e})<br>획 순서를 다시 보여 줄게!`, true)}
         <div style="display:flex;flex-direction:column;align-items:center;gap:10px"><div class="writebox" id="wb"></div><div class="row"><button class="btn ghost" id="again">순서 다시 보기</button><button class="btn pink" id="trace" hidden>✏️ 따라 쓰기</button></div></div></div>
       <div class="row picks">${chars.map((c, i) => `<button class="btn ${i === j ? '' : 'ghost'} pk" data-j="${i}"><span class="hz">${c}</span></button>`).join('')}</div>`, 'lesson soft');
@@ -361,7 +364,8 @@ function review(n) {
     on('#again', () => Writer.replay());
     on('#trace', () => Writer.trace());
     on('.pk', e => { Writer.stop(); show(+e.currentTarget.dataset.j); });
-    on('#x', () => { Writer.stop(); Voice.stop(); dash(); });
+    on('#wq', () => { Writer.stop(); Voice.stop(); runQuiz('weak'); });
+    on('#x', () => { Writer.stop(); Voice.stop(); weak ? Exam.menu() : dash(); });
   };
   show(0);
 }
@@ -490,13 +494,14 @@ function runQuiz(mode, n, ready) {
   else if (mode === 'daily') { Qs = Quiz.daily(KID); helper = 'dog'; title = '매일 퀴즈'; pass = 0; }
   else if (mode === 'mini') { const L = k.log[t] || {}; const s = SESSIONS[(L.s || [k.done - 1]).slice(-1)[0]]; Qs = Quiz.mini(KID, [...s.chars]); helper = 'bunny'; title = '미니테스트'; pass = 4; }
   else if (mode === 'words') { Qs = Quiz.words(KID); helper = 'cat'; title = '단어 퀴즈'; pass = 0; }
+  else if (mode === 'weak') { Qs = Quiz.weak((k.weak || []).slice(0, 10)); helper = k.partner; title = '약점 숲길 퀴즈'; pass = 0; }
   else if (mode === 'trap') { Qs = Quiz.traps(KID, 9); helper = 'dog'; title = '시험 조심 문제'; pass = 0; }
   else if (mode === 'write') { Qs = Quiz.writing(KID); helper = 'bunny'; title = '쓰기 퀴즈'; pass = 0; }
   else { Qs = Quiz.boss(KID, [...SESSIONS[n].chars]); helper = k.partner; title = '보스 퀘스트'; pass = 16; }
   if (!Qs.length) { toast('먼저 1회차 숲길을 걸어요'); return dash(); }
   const res = [];
   let i = 0, tries = 0, tok = 0;
-  const practice = mode === 'words' || mode === 'write' || mode === 'trap' || !!part;
+  const practice = mode === 'words' || mode === 'write' || mode === 'trap' || mode === 'weak' || !!part;
   // 시험 조심 문제는 맞히면 뒤로, 틀리면 앞으로 보내 다시 나오게 한다
   const trapLog = (q, ok) => { if (!q.trap) return; const m = k.trap || (k.trap = {}); m[q.trap] = ok ? Math.max(0, m[q.trap] || 0) + 1 : -1; };
   const show = () => {
@@ -598,6 +603,7 @@ const countDemo = async (q, me) => {
     if (part) { dayDone = Garden.done(KID, mode, Qs, res); stamp = `<div class="stamp fs">${Garden.flowerSvg(mode === 'gw' ? 'cosmos' : mode === 'gs' ? 'sun' : 'daisy')}</div>`; msg = dayDone ? '오늘 테스트를 모두 끝냈어요! 꽃이 피려고 해요…' : '잘했어요! 남은 테스트도 해 볼까요?'; }
     else if (mode === 'words') { L.wq = true; L.wqScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '새 단어를 많이 알게 됐어요!'; }
     else if (mode === 'write') { L.wr = true; L.wrScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '오늘도 한자를 멋지게 썼어요!'; }
+    else if (mode === 'weak') { const good = Qs.filter((_, j) => res[j]).map(q => q.c); k.weak = (k.weak || []).filter(c => !good.includes(c)); stamp = star('stamp'); msg = good.length ? `약점 한자 ${good.length}글자를 이겨 냈어요!` : '괜찮아요! 한 번 더 보면 알 수 있어요.'; }
     else if (mode === 'trap') { stamp = star('stamp'); msg = '헷갈리는 한자를 잘 연습했어요!'; }
     else if (mode === 'daily') { L.quiz = true; L.quizScore = `${score}/${Qs.length}`; stamp = dot().replace('class="dot"', 'class="stamp"'); msg = '출석 도장 쾅! 내일 또 만나!'; }
     else if (mode === 'mini') { L.miniTry = (L.miniTry || 0) + 1; if (ok) { L.mini = true; stamp = flower('stamp'); msg = '꽃 도장을 받았어요!'; } else msg = `${pass}개를 맞히면 꽃 도장! 틀린 한자를 다시 보고 도전해 볼까?`; }
@@ -611,7 +617,7 @@ const countDemo = async (q, me) => {
       <div class="card" style="padding:12px 20px;font-size:22px">${msg}${wrong.length ? `<br><small style="color:var(--soft)">다시 볼 한자: <span class="hz" style="font-size:26px">${[...new Set(wrong)].join(' ')}</span></small>` : ''}</div>
       <div class="row">${!ok && mode !== 'daily' && !practice ? '<button class="btn pink" id="re">다시 도전</button>' : ''}<button class="btn ${dayDone ? 'pink' : ''}" id="dash">${dayDone ? '🌷 꽃 보러 가기' : part ? '꽃밭으로 가기' : '숲으로 가기'}</button></div>`, part ? `result ${sc.slice(5)}` : 'result soft');
     chime(ok || mode === 'daily' || practice);
-    if (part) voice('l_right3_' + helper); else if (practice) voice(mode === 'words' ? 'l_wq_done' : mode === 'trap' ? 'l_right3_dog' : 'l_wr_done'); else voice(mode === 'daily' ? 'l_daily_done' : mode === 'mini' ? (ok ? 'l_mini_pass' : 'l_mini_fail') : (ok ? (n < 19 ? 'l_boss_pass' : 'l_boss_final') : 'l_boss_fail') + '_' + helper);
+    if (part) voice('l_right3_' + helper); else if (practice) voice(mode === 'words' ? 'l_wq_done' : mode === 'trap' ? 'l_right3_dog' : mode === 'weak' ? 'l_right3_' + helper : 'l_wr_done'); else voice(mode === 'daily' ? 'l_daily_done' : mode === 'mini' ? (ok ? 'l_mini_pass' : 'l_mini_fail') : (ok ? (n < 19 ? 'l_boss_pass' : 'l_boss_final') : 'l_boss_fail') + '_' + helper);
     on('#dash', dayDone ? Garden.bloom : () => dash()); on('#re', () => runQuiz(mode, n));
   };
   show();
@@ -651,6 +657,7 @@ function parent(unlocked) {
       <div class="card" style="padding:16px 20px"><div class="stats">
         <div><b>${k.done}/20</b>회차 진도</div>${Garden.on(k) ? `<div><b>${Math.min(10, Garden.st(k).days)}/10일</b>꽃밭 테스트</div>` : ''}<div><b>${flowers(k)}/64</b>꽃 (완전히 익힘)</div><div><b>${Object.keys(cs).length}/64</b>배운 한자</div><div><b>${days}일</b>출석</div></div></div>
       <div class="card" style="padding:16px 20px"><h3 style="font-size:22px;margin-bottom:8px">64자 꽃밭 <small style="font-size:15px;color:var(--soft)">회색 아직 · 노랑 씨앗 · 초록 새싹 · 분홍 봉오리 · 진분홍 꽃</small></h3><div class="garden">${garden}</div></div>
+      ${(k.mocks || []).length ? `<div class="card" style="padding:16px 20px"><h3 style="font-size:22px;margin-bottom:8px">모의고사 점수 <small style="font-size:15px;color:var(--soft)">목표 ${EXAM_GOAL}점</small></h3>${k.mocks.map((m, j) => { const low = EXAM_TYPES.filter(([y]) => m.by[y] && m.by[y][0] < m.by[y][1]).sort((a, b) => m.by[a[0]][0] / m.by[a[0]][1] - m.by[b[0]][0] / m.by[b[0]][1]).slice(0, 2); return `<p style="margin:4px 0"><b>${j + 1}회 ${m.score}점</b> · ${dateLabel(m.date)} · ${m.min}분${low.length ? ` · 약한 유형: ${low.map(y => `${y[2]} ${m.by[y[0]].join('/')}`).join(', ')}` : ''}</p>`; }).join('')}</div>` : ''}
       <div class="card bars" style="padding:16px 20px"><h3 style="font-size:22px;margin-bottom:6px">유형별 정답률 (처음 고른 답 기준)</h3>${types}
         <p style="margin:10px 0 0">자주 틀리는 한자: ${weak.length ? weak.map(([c, x]) => `<span class="hz" style="font-size:24px">${c}</span> ${x.ng}번`).join(' · ') : '아직 없어요'}</p></div>
       <div class="card" style="padding:16px 20px;display:grid;gap:14px">
@@ -677,7 +684,7 @@ function parent(unlocked) {
 }
 
 // ---------- 시작 ----------
-Object.assign(App, { render, dash, voice, chime, spr, kid, Voice, Writer, el: $app, id: () => KID });
+Object.assign(App, { render, dash, voice, chime, spr, kid, Voice, Writer, toast, weakPath, el: $app, id: () => KID });
 Store.load();
 Sprites.load(p => { const el = $app.querySelector('.loading p'); if (el) el.textContent = `숲 친구들이 오는 중… ${Math.round(p * 100)}%`; })
   .then(home)

@@ -9,6 +9,7 @@ const Store = (() => {
     try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
     if (!S || !S.kids) S = { pin: null, kids: {} };
     for (const id of Object.keys(KIDS)) if (!S.kids[id]) S.kids[id] = blankKid(id);
+    if (!S.both) { S.both = 1; S.kids.hajin.exam = true; save(); } // 하진이도 하린이와 똑같이 시험 모드로 (한 번만)
     return S;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.warn('save failed', e); } }
