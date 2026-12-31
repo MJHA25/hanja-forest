@@ -111,7 +111,7 @@ const ALLWORDS = SESSIONS.flatMap((s, i) => s.words.filter(w => [...w[0]].every(
 // 아이별 기본 설정
 const KIDS = {
   harin: { name: '하린', exam: true, flower: '#f39ab4', names: { cat: ['치즈', '호박', '귤이'], dog: ['쿠키', '콩떡', '누룽지'], bunny: ['찹쌀이', '마시멜로', '우유'] } },
-  hajin: { name: '하진', exam: true, flower: '#f2c94c', names: { cat: ['노을이', '단풍이', '햇님이'], dog: ['도토리', '솔방울', '밤톨이'], bunny: ['구름이', '솜이', '눈송이'] } },
+  hajin: { name: '하진', exam: false, flower: '#f2c94c', names: { cat: ['노을이', '단풍이', '햇님이'], dog: ['도토리', '솔방울', '밤톨이'], bunny: ['구름이', '솜이', '눈송이'] } },
 };
 const ANIMALS = { cat: '고양이', dog: '강아지', bunny: '토끼' };
 const EXAM_DATE = '2027-01-27';
