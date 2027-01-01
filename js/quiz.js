@@ -5,6 +5,12 @@ const Quiz = (() => {
   const pickN = (arr, n, not = []) => shuffle(arr.filter(x => !not.includes(x))).slice(0, n);
   const TYPE_NAME = { hun: '뜻 고르기', pick: '한자 찾기', sound: '문장 속 소리', word: '한자어 읽기', wmean: '뜻풀이', opp: '반대 짝꿍', tread: '조심할 읽기', tspell: '받침 조심', xread: '새 단어 읽기', xmean: '새 단어 뜻', xfind: '새 단어 찾기', xfill: '빈칸 한자', write: '한자 쓰기', count: '획수 세기', nth: '몇 번째 획 찾기', order: '획 순서 맞히기', pic: '그림 보고 한자', story: '이야기 속 한자', hangul: '한글로 쓰기' };
 
+  // 단어 모음: 회차 단어 + 생활 단어 (뜻과 소리가 같아 문제가 안 되는 것은 뺀다)
+  let bank = null;
+  const BANK = () => bank || (bank = [...ALLWORDS, ...MORE_WORDS].filter((w, i, a) => a.findIndex(v => v.w === w.w) === i && w.r !== w.m).map(w => ({ ...w, m: w.m.replace(/ \(入은.*\)/, '') })));
+  // 같은 문제가 되풀이되지 않게, 낸 문장·단어·유형을 아이마다 세어 두고 덜 나온 것부터 낸다
+  const seen = () => { const k = App.kid(); return k.qs || (k.qs = {}); };
+  const least = (arr, key, base = () => 0) => { const s = seen(), v = x => (s[key(x)] || 0) + base(x), lo = Math.min(...arr.map(v)), x = shuffle(arr.filter(y => v(y) === lo))[0]; s[key(x)] = (s[key(x)] || 0) + 1; return x; };
   function known(kid) { return Object.keys(Store.kid(kid).chars); }
   function pool(kid, extra = []) {
     const p = [...new Set([...known(kid), ...extra])];
@@ -13,7 +19,7 @@ const Quiz = (() => {
   }
   function wordsFor(kid, extra = []) {
     const k = new Set([...known(kid), ...extra]);
-    return ALLWORDS.filter((w, i) => ALLWORDS.findIndex(v => v.w === w.w) === i && w.w.length <= 4 && [...w.w].every(c => k.has(c)));
+    return BANK().filter(w => w.w.length <= 4 && [...w.w].every(c => k.has(c)));
   }
 
   function make(type, c, P, W) {
@@ -30,19 +36,22 @@ const Quiz = (() => {
       return { type, c, ask: `'${x.h} ${x.e}'에 알맞은 한자는?`, choices: shuffle([c, ...others]), ans: c, han: true, hint: x.s };
     }
     if (type === 'sound') {
-      const bad = new Set([x.r, x.e]);
+      // 처음 배울 때 본 문장보다 새 문장을 먼저
+      const S = least(SENTS[c], v => 's' + c + SENTS[c].indexOf(v), v => v.q === x.q ? 1 : 0);
+      const bad = new Set([S.r, x.e]);
       const others = [...new Set(pickN(P.map(y => CH[y].e), 8))].filter(e => !bad.has(e)).slice(0, 3);
-      const sent = x.q.replace(c, `<u class="hz">${c}</u>`);
-      return { type, c, ask: '밑줄 친 한자를 바르게 읽은 것은?', sent, choices: shuffle([x.r, ...others]), ans: x.r, hint: `${c}은(는) '${x.h} ${x.e}'이에요.` + (x.r !== x.e ? ` 단어 앞에서는 '${x.r}'로 읽어요.` : '') };
+      const sent = S.q.replace(c, `<u class="hz">${c}</u>`);
+      return { type, c, ask: '밑줄 친 한자를 바르게 읽은 것은?', sent, choices: shuffle([S.r, ...others]), ans: S.r, hint: `${c}은(는) '${x.h} ${x.e}'이에요.` + (S.r !== x.e ? ` 단어 앞에서는 '${S.r}'로 읽어요.` : '') };
     }
     if (type === 'opp') {
       const o = OPPOSITE[c]; const others = pickN(P, 3, [c, o]);
       return { type, c, ask: `'${x.h} ${x.e}'와(과) 뜻이 반대인 한자는?`, big: c, choices: shuffle([o, ...others]), ans: o, han: true, hint: `${c}(${x.h}) ↔ ${o}(${CH[o].h})` };
     }
     if (type === 'word' || type === 'wmean') {
-      const w = W.find(v => v.w.includes(c)) || W[0];
-      const others = pickN(W.filter(v => v.w !== w.w && v.r !== w.r), 3);
-      if (others.length < 3) return make('hun', c, P, W);
+      const mine = W.filter(v => v.w.includes(c)); if (!mine.length) return make('sound', c, P, W);
+      const w = least(mine, v => 'w' + v.w, v => (App.kid().wseen || {})[v.w] || 0);
+      const others = pickN(W.filter(v => v.w !== w.w && v.r !== w.r && !wordNear(v.w, w.w)), 3);
+      if (others.length < 3) return make('sound', c, P, W);
       if (type === 'word') return { type, c, ask: '이 한자어를 바르게 읽은 것은?', big: w.w, choices: shuffle([w.r, ...others.map(v => v.r)]), ans: w.r, hint: `${w.w}: ${w.m}` };
       return { type, c, ask: `'${w.m}'을(를) 뜻하는 한자어는?`, choices: shuffle([w.w, ...others.map(v => v.w)]), ans: w.w, han: true, hint: `${w.w}(${w.r})` };
     }
@@ -66,11 +75,13 @@ const Quiz = (() => {
     return out.slice(0, n);
   }
   function build(order, types, P, W) {
-    // 반대 유형은 짝이 있는 한자에, 나머지는 순서대로
-    const oppIdx = order.findIndex(c => OPPOSITE[c] && pool.k.has(OPPOSITE[c]));
+    // 그 한자로 덜 풀어 본 유형을 먼저 준다 (유형마다 문제 수는 그대로)
+    const s = seen(), canOpp = c => OPPOSITE[c] && pool.k.has(OPPOSITE[c]), left = types.slice();
+    const cost = (c, t) => t === 'opp' && !canOpp(c) ? 99 : (t === 'word' || t === 'wmean') && !W.some(v => v.w.includes(c)) ? 50 : s[t + c] || 0;
     return order.map((c, i) => {
-      let t = types[i];
-      if (t === 'opp' && !(OPPOSITE[c] && pool.k.has(OPPOSITE[c]))) { if (oppIdx >= 0 && types[oppIdx] !== 'opp') { types[oppIdx] = 'opp'; } t = 'hun'; }
+      const j = left.reduce((b, v, n) => cost(c, v) < cost(c, left[b]) ? n : b, 0);
+      let t = left.splice(j, 1)[0]; if (t === 'opp' && !canOpp(c)) t = 'hun';
+      s[t + c] = (s[t + c] || 0) + 1;
       return make(t, c, P, W);
     });
   }
@@ -81,8 +92,12 @@ const Quiz = (() => {
   }
   function traps(kid, n, chars) {
     const k = Store.kid(kid), log = k.trap || {}, have = new Set([...Object.keys(k.chars), ...(chars || [])]);
-    return shuffle(TRAPS.filter(t => t.need.every(c => have.has(c)) && (!chars || chars.includes(t.c))))
-      .sort((a, b) => (log[a.id] || 0) - (log[b.id] || 0)).slice(0, n).map(trapQ);
+    // 맞힌 문제는 나흘 동안 쉰다. 조심 문제만 따로 푸는 연습(9문제)에서는 모두 나온다
+    const day = k.trapDay || (k.trapDay = {}), now = Store.today(), rest = t => n < 9 && log[t.id] !== -1 && day[t.id] && Store.diffDays(day[t.id], now) < 4;
+    const ts = shuffle(TRAPS.filter(t => t.need.every(c => have.has(c)) && (!chars || chars.includes(t.c)) && !rest(t)))
+      .sort((a, b) => (log[a.id] || 0) - (log[b.id] || 0)).slice(0, n);
+    ts.forEach(t => day[t.id] = now);
+    return ts.map(trapQ);
   }
   // 뒤쪽 문제를 시험 조심 문제로 바꾼다 (전체 문제 수는 그대로)
   function withTraps(qs, ts) { return ts.length ? shuffle([...qs.slice(0, qs.length - ts.length), ...ts]) : qs; }
@@ -98,13 +113,15 @@ const Quiz = (() => {
     const order = shuffle(chars).concat(pickN(chars, 4));
     return withTraps(build(order, seq(order.length, W, chars), P, W), traps(kid, 4, chars));
   }
+  // 이번 주에 틀린 한자는 먼저(-3), 어제오늘 이미 나온 한자는 뒤로(+6)
+  const fresh = (x, t) => (x.miss && Store.diffDays(x.miss, t) <= 6 ? -3 : 0) + (x.last && Store.diffDays(x.last, t) <= 1 && x.miss !== x.last ? 6 : 0);
   // 매일 퀴즈 7문제: 복습 날짜가 된 것, 틀린 것 먼저
   const DAY_TYPE = ['wmean', 'hun', 'sound', 'pick', 'word', 'opp', 'sound'];
   function daily(kid) {
     const k = Store.kid(kid), t = Store.today(), cs = Object.keys(k.chars);
     if (!cs.length) return [];
     const P = pool(kid), W = wordsFor(kid); pool.k = new Set(cs);
-    const score = c => { const x = k.chars[c]; return (x.due <= t ? 0 : 10) + (x.miss ? -3 : 0) + x.st + Math.random() * 2; };
+    const score = c => { const x = k.chars[c]; return (x.due <= t ? 0 : 10) + fresh(x, t) + x.st + Math.random() * 2; };
     let order = cs.slice().sort((a, b) => score(a) - score(b)).slice(0, 7);
     while (order.length < 7) order.push(cs[Math.floor(Math.random() * cs.length)]);
     const prefer = DAY_TYPE[Store.parse(t).getDay()];
@@ -128,7 +145,7 @@ function words(kid) {
 // 단어 하나로 문제 하나 만들기 (꽃밭 테스트도 함께 쓴다)
 function wordQ(w, t) {
     const all = [...MORE_WORDS, ...ALLWORDS];
-    const same = v => v.w !== w.w;
+    const same = v => v.w !== w.w && !wordNear(v.w, w.w);
     const near = shuffle(all.filter(same)).sort((a, b) => Math.abs(a.w.length - w.w.length) - Math.abs(b.w.length - w.w.length));
     if (t === 'xread') { const o = [...new Set(near.map(v => v.r).filter(r => r !== w.r))].slice(0, 3);
       return { type: t, c: w.w[0], word: w, ask: '이 단어를 바르게 읽은 것은?', big: w.w, choices: shuffle([w.r, ...o]), ans: w.r, hint: `${[...w.w].map(c => `${c}(${CH[c].e})`).join(' ')} → ${w.m}` }; }
@@ -146,7 +163,7 @@ function wordQ(w, t) {
 function writing(kid) {
   const k = Store.kid(kid), t = Store.today(), cs = Object.keys(k.chars);
   if (!cs.length) return [];
-  const score = c => { const x = k.chars[c]; return (x.miss ? -3 : 0) + x.st + Math.random() * 3; };
+  const score = c => { const x = k.chars[c]; return fresh(x, t) + x.st + Math.random() * 3; };
   let order = cs.slice().sort((a, b) => score(a) - score(b)).slice(0, 7);
   while (order.length < 7) order.push(cs[Math.floor(Math.random() * cs.length)]);
   return order.map((c, i) => i % 2 ? countQ(c) : writeQ(c));

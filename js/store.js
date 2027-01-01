@@ -37,6 +37,7 @@ const Store = (() => {
     const k = S.kids[kid], t = today(), x = k.chars[c];
     if (type) { const v = k.types[type] || (k.types[type] = [0, 0]); v[1]++; if (correct) v[0]++; }
     if (!x) return;
+    x.last = t;
     if (correct) { x.ok++; if (x.st < 4 && t >= x.due) { x.st++; x.due = addDays(t, GAP[x.st]); } }
     else { x.ng++; x.st = Math.max(1, x.st - 1); x.due = addDays(t, 1); x.miss = t; }
   }

@@ -12,13 +12,23 @@ const STORIES = [
   ['[사람]들이 [밭]에서 일해요. 모두 [힘]을 모아 감자를 캤어요.', '人田力'],
   ['토끼가 굴 [안]으로 들어갔어요. 굴 옆에는 맑은 [내]가 졸졸 흘러요. 방 [가운데]에는 당근이 있었어요.', '內川中'],
   ['해가 뜨는 [동녘]과 해가 지는 [서녘]을 보았어요. 따뜻한 바람은 [남녘]에서 불어와요.', '東西南'],
+  // 제9~11회 기출 글의 낱말과 소재로 새로 쓴 이야기
+  ['소방관 [아버지]는 [불]이 나면 얼른 달려가요. [사람]들을 안전하게 구해 줘요.', '父火人'],
+  ['소방차가 도착했어요. [먼저] 모두 [바깥]으로 나가고, 소방관이 [물]을 뿌려 불을 껐어요.', '先外水'],
+  ['오늘은 [학교]에서 반장을 뽑는 [날]이에요. 친구가 교실 [문]을 열고 씩씩하게 들어왔어요.', '校日門'],
+  ['새 반장은 모르는 것을 잘 [가르쳐] 줘요. [한] 번 더 물어봐도 웃으며 [손]을 내밀어요.', '敎一手'],
+  ['가족과 [산]에 올랐어요. [형]이 꼭대기에서 [큰] 소리로 메아리를 불렀어요.', '山兄大'],
+  ['산에서 내려와 [작은] [내]에서 가재를 보았어요. 차가운 물에 [발]을 담갔어요.', '小川足'],
   ['[여자]아이가 [먼저] 와서 기다렸어요. 기차가 지나가는 [긴] 다리를 함께 건넜어요.', '女先長'],
 ];
 // 그림 문제: 한자 → 그림
-const PICS = { 日: '☀️', 月: '🌙', 火: '🔥', 水: '💧', 木: '🌳', 山: '⛰️', 口: '👄', 手: '✋', 足: '🦶', 耳: '👂', 目: '👁️', 門: '🚪', 王: '👑', 女: '👩', 子: '👶', 校: '🏫',
+const GOLD = '<svg viewBox="0 0 120 80" width="150" aria-hidden="true"><g stroke="#8a5a10" stroke-width="3" stroke-linejoin="round"><path d="M8 72l9-26h34l9 26zM60 72l9-26h34l9 26z" fill="#f5bd3c"/><path d="M34 46l9-26h34l9 26z" fill="#ffd766"/></g><path d="M100 8v14M93 15h14M18 18v10M13 23h10" stroke="#f0a81c" stroke-width="3" stroke-linecap="round"/></svg>';
+const PICS = { 日: '☀️', 月: '🌙', 火: '🔥', 水: '💧', 木: '🌳', 山: '⛰️', 口: '👄', 手: '✋', 足: '🦶', 耳: '👂', 目: '👁️', 門: '🚪', 王: '👑', 女: '👩', 母: '🤱', 金: GOLD, 子: '👶', 校: '🏫',
   一: '🍎', 二: '🍎🍎', 三: '🍓🍓🍓', 四: '🍓🍓🍓🍓', 五: '🍊🍊🍊🍊🍊', 六: '🍒🍒🍒🍒🍒🍒', 七: '🍋🍋🍋🍋🍋🍋🍋', 八: '🍎🍎🍎🍎🍎🍎🍎🍎', 九: '🍓🍓🍓🍓🍓🍓🍓🍓🍓', 十: '🍊🍊🍊🍊🍊🍊🍊🍊🍊🍊' };
+// 숫자는 기출처럼 숫자 그림으로도 나온다
+'一二三四五六七八九十'.split('').forEach((c, i) => { PICS[c] = [PICS[c], String(i + 1)]; });
 // 그림만 보고는 헷갈릴 수 있는 보기: 같이 내지 않는다
-const PIC_NOT = { 日: '火白', 月: '日', 水: '川', 木: '山', 山: '木土川', 口: '人', 門: '出入內外室', 王: '人男父金大', 女: '人母子生先', 子: '人男女生小少弟', 校: '學敎室門先生', 手: '足人', 足: '手人', 火: '日' };
+const PIC_NOT = { 日: '火白', 月: '日', 水: '川', 木: '山', 山: '木土川', 口: '人', 門: '出入內外室', 王: '人男父金大', 女: '人母子生先', 母: '女父子人生', 金: '白土', 子: '人男女生小少弟', 校: '學敎室門先生', 手: '足人', 足: '手人', 火: '日' };
 const EXAM_TYPES = [['pic', '01', '그림을 보고 한자 고르기', 5], ['xfind', '02', '뜻풀이에 맞는 한자어 고르기', 5], ['sound', '03', '문장 속 한자의 소리 고르기', 10], ['story', '04', '이야기 속 낱말의 한자 고르기', 6],
   ['hun', '05', '한자의 뜻 고르기', 7], ['pick', '06', '뜻과 소리에 맞는 한자 고르기', 6], ['hangul', '07', '한자어를 한글로 쓰기', 5], ['opp', '08', '뜻이 반대인 한자 고르기', 3], ['order', '09', '몇 번째로 쓰는 획인지 고르기', 3]];
 const EXAM_MIN = 50, EXAM_GOAL = 45;
@@ -42,7 +52,7 @@ const Exam = (() => {
       cs.forEach(c => { now.add(c); used[c] = (used[c] || 0) + 1; }); return cs;
     };
     const add = (t, qs) => qs.forEach(q => out.push({ ...q, t }));
-    const bank = [...MORE_WORDS, ...ALLWORDS].filter((w, i, a) => a.findIndex(v => v.w === w.w) === i && w.w.length <= 4 && w.w !== '大韓民國' && w.r !== w.m);
+    const bank = [...MORE_WORDS, ...ALLWORDS].filter((w, i, a) => a.findIndex(v => v.w === w.w) === i && w.w.length <= 4 && w.w !== '大韓民國' && w.r !== w.m).map(w => ({ ...w, m: w.m.replace(/ \(入은.*\)/, '') }));
     // 이야기: 아직 안 나온 글부터 2편
     const sSeen = k.storySeen || (k.storySeen = {});
     const st = shuf(STORIES.map((_, i) => i)).sort((a, b) => (sSeen[a] || 0) - (sSeen[b] || 0)).slice(0, 2);
@@ -51,16 +61,18 @@ const Exam = (() => {
         const html = txt.replace(/\[(.+?)\]/g, (_, w) => n++ === j ? `<u class="hot">${w}</u>` : w), w = txt.match(/\[(.+?)\]/g)[j].slice(1, -1);
         const others = shuf(all.filter(y => y !== c && !share(y, c))).slice(0, 3);
         return { type: 'story', c, ask: `밑줄 친 '${w}'을(를) 뜻하는 한자는?`, story: html, choices: shuf([c, ...others]), ans: c, han: true, hint: `${c}은(는) '${CH[c].h} ${CH[c].e}'이에요.` }; }); });
+    const M0 = Math.random() < .5;
     const pics = take(5, c => PICS[c]).map(c => { const not = PIC_NOT[c] || '';
       const others = shuf(all.filter(y => y !== c && !not.includes(y))).slice(0, 3);
-      return { type: 'pic', c, ask: '그림에 알맞은 한자는?', pic: PICS[c], choices: shuf([c, ...others]), ans: c, han: true, hint: `${c}은(는) '${CH[c].h} ${CH[c].e}'이에요.` }; });
+      return { type: 'pic', c, ask: '그림에 알맞은 한자는?', pic: [].concat(PICS[c])[(used[c] + (M0 ? 1 : 0)) % [].concat(PICS[c]).length], choices: shuf([c, ...others]), ans: c, han: true, hint: `${c}은(는) '${CH[c].h} ${CH[c].e}'이에요.` }; });
     const ws = shuf(bank).sort((a, b) => (sSeen[a.w] || 0) - (sSeen[b.w] || 0));
     // 한글로 쓰기: 유치원 '조심할 읽기'에서 2개 + 다른 단어 3개
     const tr = shuf(TRAP_READ.map(t => t[0])).sort((a, b) => (sSeen[a] || 0) - (sSeen[b] || 0)).slice(0, 2).map(w => { const t = TRAP_READ.find(x => x[0] === w); return { w, r: t[1], m: t[3] }; });
     const wr = [...tr, ...ws.filter(w => !tr.some(t => t.w === w.w) && w.w.length === 2).slice(0, 3)], wf = ws.filter(w => !wr.some(v => v.w === w.w)).slice(0, 5);
     [...wr, ...wf].forEach(w => { sSeen[w.w] = (sSeen[w.w] || 0) + 1; });
     const opp = take(3, c => OPPOSITE[c] && '上大出內手父兄男東南'.includes(c));
-    const ord = take(3, c => !ORDER_UNSURE.includes(c) && STROKES[c] >= 4), paths = await Promise.all(ord.map(c => App.Writer.strokes(c)));
+    // 획순 3문제 중 2개는 기출에 나온 것
+    const past = Garden.pastOrder(k, 2), ord = [...past.map(p => p[0]), ...take(1, c => !ORDER_UNSURE.includes(c) && STROKES[c] >= 4 && !past.some(p => p[0] === c))], paths = await Promise.all(ord.map(c => App.Writer.strokes(c)));
     const mk = t => c => Quiz.make(t, c, all, []);
     add('pic', pics);
     add('xfind', wf.map(w => ({ ...Quiz.wordQ(w, 'xfind'), word: null })));
@@ -68,7 +80,7 @@ const Exam = (() => {
     add('hun', take(7).map(mk('hun'))); add('pick', take(6).map(mk('pick')));
     add('hangul', shuf(wr).map(w => ({ type: 'hangul', c: w.w[0], ask: '이 한자어를 한글로 써 보세요.', big: w.w, ans: w.r, hint: w.m })));
     add('opp', opp.map(mk('opp')));
-    add('order', ord.map((c, i) => paths[i] && paths[i].length === STROKES[c] ? Garden.orderQ(c, paths[i]) : Quiz.countQ(c)));
+    add('order', ord.map((c, i) => paths[i] && paths[i].length === STROKES[c] ? Garden.orderQ(c, paths[i], past[i] && past[i][1] - 1) : Quiz.countQ(c)));
     return out;
   }
 
@@ -99,7 +111,7 @@ const Exam = (() => {
     const go = i => { E.i = Math.max(0, Math.min(E.qs.length - 1, i)); Store.save(); show(); };
     const show = () => {
       const i = E.i, q = E.qs[i], [, no, name] = EXAM_TYPES.find(t => t[0] === q.t), last = i === E.qs.length - 1;
-      const body = q.pic ? `<div class="expic ${[...q.pic].length > 3 ? 'many' : ''}">${q.pic}</div>` : q.story ? `<div class="exstory">${q.story}</div>` : q.sent ? `<div class="qsent">${q.sent}</div>` : q.big ? `<div class="qbig ${q.type === 'hangul' ? 'long' : ''}">${q.bigHtml ? q.big : esc(q.big)}</div>` : '';
+      const body = q.pic ? `<div class="expic ${!q.pic.startsWith('<') && [...q.pic].length > 3 ? 'many' : ''}">${q.pic}</div>` : q.story ? `<div class="exstory">${q.story}</div>` : q.sent ? `<div class="qsent">${q.sent}</div>` : q.big ? `<div class="qbig ${q.type === 'hangul' ? 'long' : ''}">${q.bigHtml ? q.big : esc(q.big)}</div>` : '';
       render(`<div class="top"><button class="back" id="x" aria-label="잠깐 멈추기">‹</button><span class="chip green">모의고사 ${E.no}회</span><span class="chip">${no}. ${name}</span><span class="spacer"></span><span class="chip" id="clk">⏱ ${clock()}</span></div>
         <div class="exnum">${E.qs.map((_, j) => `<button class="${filled(j) ? 'on' : ''} ${j === i ? 'cur' : ''}" data-j="${j}">${j + 1}</button>`).join('')}</div>
         <div class="card qbox exq"><div class="ask">${i + 1}. ${esc(q.ask)}</div>${body}
