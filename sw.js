@@ -1,7 +1,7 @@
 // 오프라인 저장: 앱 파일은 버전마다 한 묶음으로 저장하고, 목소리·획순·글꼴은 따로 저장해 버전이 바뀌어도 그대로 쓴다
-const VERSION = 'hanja-forest-v22';
+const VERSION = 'hanja-forest-v23';
 // 이미 있는 목소리를 다시 녹음해 바꾸면 이 번호를 올린다 (새 파일만 더할 때는 그대로)
-const MEDIA = 'hanja-media-3';
+const MEDIA = 'hanja-media-4';
 // MEDIA 번호를 올릴 때 새로 받을 것만 적는다. 나머지는 옛 저장본을 옮겨 쓴다
 const REDO = ['h01', 'h25', 'h26', 'h53', 't08', 't09', 't13', 'x14', 'x52', 'x53', 'x59', 'x64', 'x65', 'x66', 'x67'];
 const APP = ['./', 'index.html', 'style.css', 'manifest.webmanifest',
